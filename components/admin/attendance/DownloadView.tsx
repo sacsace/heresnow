@@ -67,8 +67,9 @@ export function AttendanceDownloadView({
   const { t } = useI18n();
 
   const deptName =
-    filters.departmentId &&
-    departments.find((d) => d.id === filters.departmentId)?.name;
+    filters.departmentId && filters.departmentId !== "all"
+      ? departments.find((d) => d.id === filters.departmentId)?.name
+      : null;
 
   return (
     <div className={groupedCard}>

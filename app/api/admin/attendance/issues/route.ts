@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { auth } from "@/auth";
+import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { calendarDayInTz } from "@/lib/adminMonthlyAttendance";
 import { DEFAULT_COMPANY_TIMEZONE, recordDisplayTimezone } from "@/lib/companyTimezones";
 import { lateMinutesFor, parseWorkDays } from "@/lib/companyWorkSchedule";
@@ -76,7 +77,13 @@ export async function GET(req: Request) {
   if (toQ < fromQ) {
     return NextResponse.json({ error: "from must be <= to" }, { status: 400 });
   }
-  const departmentId = url.searchParams.get("departmentId") ?? null;
+  const scope = await resolveAdminDepartmentScope({
+    role,
+    companyId,
+    employeeId: session.user.employeeId,
+    requestedDepartmentId: url.searchParams.get("departmentId"),
+  });
+  const departmentId = scope.effectiveDepartmentId;
   const percentile = clampInt(url.searchParams.get("percentile"), 30, 100);
 
   const company = await prisma.company.findUnique({

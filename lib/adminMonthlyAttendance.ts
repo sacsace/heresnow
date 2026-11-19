@@ -18,6 +18,8 @@ export type MonthlyDayCell = {
 export type MonthlyEmployeeRow = {
   id: string;
   name: string;
+  departmentId: string | null;
+  departmentName: string | null;
   days: MonthlyDayCell[];
 };
 
@@ -61,20 +63,55 @@ type RecordLike = {
   recordTimezone?: string | null;
 };
 
-export function buildMonthlyRows(
-  employees: { id: string; name: string }[],
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isYmd(value: string): boolean {
+  return YMD_RE.test(value);
+}
+
+/** 포함 일수 (from~to). 잘못된 입력이면 null */
+export function inclusiveDayCount(from: string, to: string): number | null {
+  if (!isYmd(from) || !isYmd(to) || from > to) return null;
+  const a = Date.parse(`${from}T12:00:00.000Z`);
+  const b = Date.parse(`${to}T12:00:00.000Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return Math.floor((b - a) / 86_400_000) + 1;
+}
+
+/** from~to 날짜 키 목록 (최대 30일 권장) */
+export function enumerateDayKeys(from: string, to: string): string[] {
+  const count = inclusiveDayCount(from, to);
+  if (count == null || count < 1) return [];
+  const keys: string[] = [];
+  let cur = from;
+  while (cur <= to) {
+    keys.push(cur);
+    const t = new Date(`${cur}T12:00:00.000Z`);
+    t.setUTCDate(t.getUTCDate() + 1);
+    cur = t.toISOString().slice(0, 10);
+  }
+  return keys;
+}
+
+export function dayRangeUtc(from: string, to: string, timeZone: string) {
+  const tz = timeZone.trim() || "UTC";
+  const start = fromZonedTime(`${from} 00:00:00`, tz);
+  const end = fromZonedTime(`${to} 23:59:59.999`, tz);
+  return { start, end };
+}
+
+export function buildRowsForDayKeys(
+  employees: {
+    id: string;
+    name: string;
+    departmentId?: string | null;
+    departmentName?: string | null;
+  }[],
   records: RecordLike[],
-  year: number,
-  month: number,
+  dayKeys: string[],
   timeZone: string
 ): MonthlyEmployeeRow[] {
-  const dim = daysInMonth(year, month);
-  const dayKeys: string[] = [];
-  const m = String(month).padStart(2, "0");
-  for (let d = 1; d <= dim; d++) {
-    dayKeys.push(`${year}-${m}-${String(d).padStart(2, "0")}`);
-  }
-
+  const dayKeySet = new Set(dayKeys);
   const byEmpDay = new Map<
     string,
     Map<
@@ -91,7 +128,7 @@ export function buildMonthlyRows(
   for (const r of records) {
     const rt = recordDisplayTimezone(r, timeZone);
     const day = calendarDayInTz(r.timestamp, rt);
-    if (!dayKeys.includes(day)) continue;
+    if (!dayKeySet.has(day)) continue;
     let emp = byEmpDay.get(r.employeeId);
     if (!emp) {
       emp = new Map();
@@ -117,6 +154,8 @@ export function buildMonthlyRows(
   return employees.map((e) => ({
     id: e.id,
     name: e.name,
+    departmentId: e.departmentId ?? null,
+    departmentName: e.departmentName ?? null,
     days: dayKeys.map((date) => {
       const c = byEmpDay.get(e.id)?.get(date);
       if (!c) {
@@ -133,6 +172,27 @@ export function buildMonthlyRows(
       };
     }),
   }));
+}
+
+export function buildMonthlyRows(
+  employees: {
+    id: string;
+    name: string;
+    departmentId?: string | null;
+    departmentName?: string | null;
+  }[],
+  records: RecordLike[],
+  year: number,
+  month: number,
+  timeZone: string
+): MonthlyEmployeeRow[] {
+  const dim = daysInMonth(year, month);
+  const dayKeys: string[] = [];
+  const m = String(month).padStart(2, "0");
+  for (let d = 1; d <= dim; d++) {
+    dayKeys.push(`${year}-${m}-${String(d).padStart(2, "0")}`);
+  }
+  return buildRowsForDayKeys(employees, records, dayKeys, timeZone);
 }
 
 function calendarWeekday(dateStr: string): number {

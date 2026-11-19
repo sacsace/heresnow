@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { auth } from "@/auth";
 import { calendarDayInTz, timeInTz } from "@/lib/adminMonthlyAttendance";
+import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { DEFAULT_COMPANY_TIMEZONE, recordDisplayTimezone } from "@/lib/companyTimezones";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
@@ -37,6 +38,14 @@ export async function GET(req: Request) {
       companyId = q;
     }
     if (!companyId) return NextResponse.json({ error: "No company" }, { status: 400 });
+
+    const scope = await resolveAdminDepartmentScope({
+      role,
+      companyId,
+      employeeId: session.user.employeeId,
+      requestedDepartmentId: url.searchParams.get("departmentId"),
+    });
+    const departmentId = scope.effectiveDepartmentId;
 
     // 단일 날짜(date=YYYY-MM-DD) 또는 기간(from/to) 모드를 지원
     const dateParam = url.searchParams.get("date");
@@ -84,6 +93,7 @@ export async function GET(req: Request) {
           gte: new Date(rangeStart.getTime() - DAY_PAD_MS),
           lte: new Date(rangeEnd.getTime() + DAY_PAD_MS),
         },
+        ...(departmentId ? { employee: { departmentId } } : {}),
       },
       orderBy: { timestamp: "asc" },
       select: {

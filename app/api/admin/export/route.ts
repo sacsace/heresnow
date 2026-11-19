@@ -6,6 +6,7 @@ import {
   aggregateAttendanceByDay,
   filterAttendanceDayRows,
 } from "@/lib/adminAttendanceByDay";
+import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { applyPendingAutoCheckOutsForCompany } from "@/lib/autoCheckOut";
 import {
   dataHeaderRowIndex,
@@ -169,7 +170,13 @@ export async function GET(req: Request) {
   const fromParam = url.searchParams.get("from") ?? undefined;
   const toParam = url.searchParams.get("to") ?? undefined;
   const q = url.searchParams.get("q")?.trim() ?? undefined;
-  const departmentId = url.searchParams.get("departmentId") ?? undefined;
+  const scope = await resolveAdminDepartmentScope({
+    role: session.user.role,
+    companyId,
+    employeeId: session.user.employeeId,
+    requestedDepartmentId: url.searchParams.get("departmentId"),
+  });
+  const departmentId = scope.effectiveDepartmentId;
   const formatParam = url.searchParams.get("format");
   const exportFormat: ExportFormat = formatParam === "detail" ? "detail" : "summary";
 

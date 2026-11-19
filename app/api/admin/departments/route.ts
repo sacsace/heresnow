@@ -2,6 +2,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { auth } from "@/auth";
+import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -36,8 +37,22 @@ export async function GET(req: Request) {
   }
 
   try {
+    const scope = await resolveAdminDepartmentScope({
+      role: session.user.role,
+      companyId: resolved.companyId,
+      employeeId: session.user.employeeId,
+      requestedDepartmentId: "all",
+    });
+
     const departments = await prisma.department.findMany({
-      where: { companyId: resolved.companyId },
+      where: {
+        companyId: resolved.companyId,
+        ...(scope.canSelectDepartment
+          ? {}
+          : scope.viewerDepartmentId
+            ? { id: scope.viewerDepartmentId }
+            : { id: "__none__" }),
+      },
       orderBy: { name: "asc" },
       select: {
         id: true,
@@ -63,6 +78,8 @@ export async function GET(req: Request) {
         employeeCount: d._count.employees,
       })),
       canEdit: editRoles.has(session.user.role ?? ""),
+      viewerDepartmentId: scope.viewerDepartmentId,
+      canSelectDepartment: scope.canSelectDepartment,
     });
   } catch (e) {
     console.error("[departments GET]", e);

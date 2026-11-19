@@ -3,17 +3,39 @@
 import { AdminDayAttendanceMap } from "@/components/admin/AdminDayAttendanceMap";
 import { MonthlyEmployeeDetailModal } from "@/components/admin/MonthlyEmployeeDetailModal";
 import { useI18n } from "@/components/LanguageProvider";
-import type { MonthlyEmployeeRow } from "@/lib/adminMonthlyAttendance";
-import { btnIcon, groupedCard, link, pageSubtitle, sectionLabel } from "@/lib/uiStyles";
+import {
+  inclusiveDayCount,
+  type MonthlyEmployeeRow,
+} from "@/lib/adminMonthlyAttendance";
+import {
+  btnIcon,
+  btnSecondary,
+  groupedCard,
+  inputCompact,
+  label,
+  link,
+  pageSubtitle,
+  sectionLabel,
+  selectSm,
+} from "@/lib/uiStyles";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+
+type DepartmentOption = { id: string; name: string };
 
 type ApiPayload = {
   year: number;
   month: number;
+  from?: string | null;
+  to?: string | null;
   timezone: string;
   workDays?: string | null;
   daysInMonth: number;
+  dayKeys?: string[];
+  departments?: DepartmentOption[];
+  viewerDepartmentId?: string | null;
+  effectiveDepartmentId?: string | null;
+  canSelectDepartment?: boolean;
   summary: {
     employeeCount: number;
     completeDays: number;
@@ -48,24 +70,77 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<MonthlyEmployeeRow | null>(null);
+  const [nameQuery, setNameQuery] = useState("");
+  /** null = 서버 기본(본인 부서). `"all"` = 전체. */
+  const [departmentId, setDepartmentId] = useState<string | null>(null);
+  const [canSelectDepartment, setCanSelectDepartment] = useState(true);
+  const [viewerDepartmentId, setViewerDepartmentId] = useState<string | null>(null);
+  const [periodFrom, setPeriodFrom] = useState("");
+  const [periodTo, setPeriodTo] = useState("");
+  const [periodTooLong, setPeriodTooLong] = useState(false);
+
+  const periodReady = Boolean(periodFrom && periodTo && periodFrom <= periodTo);
+  const periodDayCount = periodReady ? inclusiveDayCount(periodFrom, periodTo) : null;
+  const periodBlocked = periodReady && periodDayCount != null && periodDayCount >= 31;
 
   const load = useCallback(async () => {
+    if (periodBlocked) {
+      setPeriodTooLong(true);
+      setData(null);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+    setPeriodTooLong(false);
     setLoading(true);
     setError(null);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     try {
-      const cidQs = companyId ? `&companyId=${encodeURIComponent(companyId)}` : "";
-      const r = await fetch(`/api/admin/dashboard/monthly?year=${year}&month=${month}${cidQs}`, {
+      const qs = new URLSearchParams();
+      if (companyId) qs.set("companyId", companyId);
+      if (departmentId != null) qs.set("departmentId", departmentId);
+      if (periodReady) {
+        qs.set("from", periodFrom);
+        qs.set("to", periodTo);
+      } else {
+        qs.set("year", String(year));
+        qs.set("month", String(month));
+      }
+      const r = await fetch(`/api/admin/dashboard/monthly?${qs.toString()}`, {
         signal: controller.signal,
       });
-      const j = await r.json().catch(() => ({}));
+      const j = (await r.json().catch(() => ({}))) as ApiPayload & {
+        error?: string;
+        code?: string;
+      };
       if (!r.ok) {
         setData(null);
+        if (j.code === "PERIOD_TOO_LONG") {
+          setPeriodTooLong(true);
+          setError(null);
+          return;
+        }
         setError(typeof j.error === "string" ? j.error : t("admin.monthlyLoadFail"));
         return;
       }
-      setData(j as ApiPayload);
+      setData(j);
+      const selectable = j.canSelectDepartment !== false;
+      setCanSelectDepartment(selectable);
+      setViewerDepartmentId(j.viewerDepartmentId ?? null);
+      if (departmentId == null) {
+        // 서버 기본 스코프를 셀렉트에 반영 (승인자·미배정은 "" → 비활성 표시)
+        setDepartmentId(
+          j.effectiveDepartmentId ?? (selectable ? "all" : "")
+        );
+      } else if (!selectable) {
+        const locked = j.effectiveDepartmentId ?? "";
+        if (departmentId !== locked) setDepartmentId(locked);
+      }
+      if (periodReady && j.year && j.month) {
+        setYear(j.year);
+        setMonth(j.month);
+      }
     } catch {
       setData(null);
       setError(t("admin.monthlyLoadFail"));
@@ -73,7 +148,17 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
       window.clearTimeout(timeoutId);
       setLoading(false);
     }
-  }, [year, month, t, companyId]);
+  }, [
+    year,
+    month,
+    t,
+    companyId,
+    departmentId,
+    periodReady,
+    periodFrom,
+    periodTo,
+    periodBlocked,
+  ]);
 
   useEffect(() => {
     void load();
@@ -83,7 +168,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
     setSelectedDate(null);
     setMapOpen(false);
     setSelectedEmployee(null);
-  }, [year, month]);
+  }, [year, month, departmentId, periodFrom, periodTo]);
 
   function shiftMonth(delta: number) {
     let m = month + delta;
@@ -98,6 +183,24 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
     }
     setYear(y);
     setMonth(m);
+    setPeriodFrom("");
+    setPeriodTo("");
+    setPeriodTooLong(false);
+  }
+
+  function resetFilters() {
+    setNameQuery("");
+    setDepartmentId(canSelectDepartment ? (viewerDepartmentId ?? "all") : viewerDepartmentId);
+    setPeriodFrom("");
+    setPeriodTo("");
+    setPeriodTooLong(false);
+  }
+
+  function onPeriodFromChange(value: string) {
+    setPeriodFrom(value);
+    if (periodTo && value && periodTo < value) {
+      setPeriodTo(value);
+    }
   }
 
   const monthLabel =
@@ -105,25 +208,65 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
       ? new Date(year, month - 1, 1).toLocaleDateString("en-US", { year: "numeric", month: "long" })
       : `${year}년 ${month}월`;
 
-  const dayNums = data ? Array.from({ length: data.daysInMonth }, (_, i) => i + 1) : [];
+  const visibleDayKeys = useMemo(() => {
+    if (!data) return [] as string[];
+    if (data.dayKeys && data.dayKeys.length > 0) return data.dayKeys;
+    return data.rows[0]?.days.map((d) => d.date) ?? [];
+  }, [data]);
 
-  const m = String(month).padStart(2, "0");
+  const filteredRows = useMemo(() => {
+    if (!data) return [];
+    const q = nameQuery.trim().toLowerCase();
+    return data.rows.filter((row) => {
+      if (q && !row.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [data, nameQuery]);
 
-  function selectDay(day: number) {
-    const date = `${year}-${m}-${String(day).padStart(2, "0")}`;
+  const filteredSummary = useMemo(() => {
+    let completeDays = 0;
+    let partialDays = 0;
+    let pendingDays = 0;
+    for (const row of filteredRows) {
+      for (const d of row.days) {
+        if (d.pending) pendingDays++;
+        if (d.checkIn && d.checkOut && !d.incomplete) completeDays++;
+        else if (d.checkIn || d.checkOut) partialDays++;
+      }
+    }
+    return {
+      employeeCount: filteredRows.length,
+      completeDays,
+      partialDays,
+      pendingDays,
+    };
+  }, [filteredRows]);
+
+  const departments = data?.departments ?? [];
+  const selectDepartmentValue =
+    departmentId ?? data?.effectiveDepartmentId ?? viewerDepartmentId ?? "all";
+  const defaultDepartmentValue = viewerDepartmentId ?? "all";
+  const filtersActive =
+    Boolean(nameQuery.trim()) ||
+    (canSelectDepartment && selectDepartmentValue !== defaultDepartmentValue) ||
+    Boolean(periodFrom) ||
+    Boolean(periodTo);
+
+  function selectDate(date: string) {
     setSelectedDate(date);
     setMapOpen(true);
   }
 
-  function dayHasCheckIn(day: number): boolean {
-    if (!data) return false;
-    const date = `${year}-${m}-${String(day).padStart(2, "0")}`;
-    return data.rows.some((row) => row.days.some((d) => d.date === date && d.checkIn));
+  function dateHasCheckIn(date: string): boolean {
+    return filteredRows.some((row) => row.days.some((d) => d.date === date && d.checkIn));
   }
 
-  const selectedDayNum = selectedDate
-    ? Number(selectedDate.slice(8, 10))
-    : null;
+  function dayHeaderLabel(date: string): string {
+    const mo = Number(date.slice(5, 7));
+    const day = Number(date.slice(8, 10));
+    if (periodReady) return `${mo}/${day}`;
+    return String(day);
+  }
 
   return (
     <section>
@@ -156,50 +299,156 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
       </div>
       <div className={`${groupedCard} !border-black p-4 sm:p-5`}>
 
-      {data && (
+      {/* 비밀번호/폼 확장(data-sharkid 등)이 input에 속성을 붙여도 SSR 하이드레이션 경고가 나지 않게 */}
+      <div className="flex flex-wrap items-end gap-3" suppressHydrationWarning>
+        <label className="min-w-[10rem] flex-1">
+          <span className={label}>{t("admin.monthlySearchLabel")}</span>
+          <input
+            type="search"
+            className={`${inputCompact} mt-1`}
+            value={nameQuery}
+            onChange={(e) => setNameQuery(e.target.value)}
+            placeholder={t("admin.monthlySearchPlaceholder")}
+            suppressHydrationWarning
+          />
+        </label>
+        <label className="min-w-[9rem]">
+          <span className={label}>{t("admin.monthlyDepartmentLabel")}</span>
+          <select
+            className={`${selectSm} mt-1 w-full`}
+            value={
+              canSelectDepartment
+                ? selectDepartmentValue
+                : selectDepartmentValue === "all"
+                  ? ""
+                  : selectDepartmentValue
+            }
+            disabled={!canSelectDepartment}
+            onChange={(e) => setDepartmentId(e.target.value)}
+            title={
+              !canSelectDepartment ? t("admin.monthlyDepartmentLockedHint") : undefined
+            }
+            suppressHydrationWarning
+          >
+            {canSelectDepartment ? (
+              <option value="all">{t("admin.monthlyDepartmentAll")}</option>
+            ) : null}
+            {!canSelectDepartment && departments.length === 0 ? (
+              <option value="">{t("admin.monthlyDepartmentUnassigned")}</option>
+            ) : null}
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="min-w-[9rem]">
+          <span className={label}>{t("admin.monthlyPeriodFrom")}</span>
+          <input
+            type="date"
+            className={`${inputCompact} mt-1`}
+            value={periodFrom}
+            onChange={(e) => onPeriodFromChange(e.target.value)}
+            suppressHydrationWarning
+          />
+        </label>
+        <label className="min-w-[9rem]">
+          <span className={label}>{t("admin.monthlyPeriodTo")}</span>
+          <input
+            type="date"
+            className={`${inputCompact} mt-1`}
+            value={periodTo}
+            min={periodFrom || undefined}
+            onChange={(e) => setPeriodTo(e.target.value)}
+            suppressHydrationWarning
+          />
+        </label>
+        {filtersActive ? (
+          <button type="button" className={btnSecondary} onClick={resetFilters}>
+            {t("admin.monthlyFiltersReset")}
+          </button>
+        ) : null}
+      </div>
+
+      {!periodTooLong && !periodBlocked && data && (
         <div className="mt-4 flex flex-wrap gap-3 text-xs text-[var(--apple-label-secondary)]">
           <span>
-            {t("admin.monthlyEmployees")}: <strong className="text-[var(--foreground)]">{data.summary.employeeCount}</strong>
+            {t("admin.monthlyEmployees")}:{" "}
+            <strong className="text-[var(--foreground)]">{filteredSummary.employeeCount}</strong>
           </span>
           <span>
             {t("admin.monthlyComplete")}:{" "}
-            <strong className="text-[var(--apple-green-dark)]">{data.summary.completeDays}</strong>
+            <strong className="text-[var(--apple-green-dark)]">{filteredSummary.completeDays}</strong>
           </span>
           <span>
-            {t("admin.monthlyPartial")}: <strong className="text-amber-700">{data.summary.partialDays}</strong>
+            {t("admin.monthlyPartial")}:{" "}
+            <strong className="text-amber-700">{filteredSummary.partialDays}</strong>
           </span>
-          {data.summary.pendingDays > 0 && (
+          {filteredSummary.pendingDays > 0 && (
             <span>
-              {t("admin.monthlyPending")}: <strong className="text-amber-800">{data.summary.pendingDays}</strong>
+              {t("admin.monthlyPending")}:{" "}
+              <strong className="text-amber-800">{filteredSummary.pendingDays}</strong>
             </span>
           )}
           <span className="text-[var(--apple-label-tertiary)]">({data.timezone})</span>
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-[var(--apple-label-secondary)]">
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded bg-[var(--apple-green)]/20 ring-1 ring-[var(--apple-green)]/30" />
-          {t("admin.monthlyLegendComplete")}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded bg-[var(--apple-orange)]/20 ring-1 ring-[var(--apple-orange)]/30" />
-          {t("admin.monthlyLegendPartial")}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded bg-[var(--fill-secondary)] ring-1 ring-[var(--separator)]" />
-          {t("admin.monthlyLegendEmpty")}
-        </span>
-      </div>
+      {!periodTooLong && !periodBlocked ? (
+        <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-[var(--apple-label-secondary)]">
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-3 w-3 rounded bg-[var(--apple-green)]/20 ring-1 ring-[var(--apple-green)]/30" />
+            {t("admin.monthlyLegendComplete")}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-3 w-3 rounded bg-[var(--apple-orange)]/20 ring-1 ring-[var(--apple-orange)]/30" />
+            {t("admin.monthlyLegendPartial")}
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-3 w-3 rounded bg-[var(--fill-secondary)] ring-1 ring-[var(--separator)]" />
+            {t("admin.monthlyLegendEmpty")}
+          </span>
+        </div>
+      ) : null}
 
-      {loading && <p className="mt-6 text-[0.9375rem] text-[var(--apple-label-secondary)]">{t("common.loading")}</p>}
-      {error && <p className="mt-6 text-sm text-[var(--apple-red)]">{error}</p>}
+      {periodTooLong || periodBlocked ? (
+        <div className="mt-6 rounded-xl bg-[var(--fill-tertiary)] px-4 py-5 text-center sm:px-5">
+          <p className="text-[0.9375rem] text-[var(--foreground)]">
+            {t("admin.monthlyPeriodTooLong")}
+          </p>
+          {!hideViewAllLink ? (
+            <Link href="/admin/attendance" className={`${link} mt-3 inline-flex`}>
+              {t("admin.monthlyPeriodTooLongLink")}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
 
-      {!loading && !error && data && data.rows.length === 0 && (
+      {!periodTooLong && !periodBlocked && loading && (
+        <p className="mt-6 text-[0.9375rem] text-[var(--apple-label-secondary)]">{t("common.loading")}</p>
+      )}
+      {!periodTooLong && !periodBlocked && error && (
+        <p className="mt-6 text-sm text-[var(--apple-red)]">{error}</p>
+      )}
+
+      {!periodTooLong && !periodBlocked && !loading && !error && data && data.rows.length === 0 && (
         <p className="mt-6 text-[0.9375rem] text-[var(--apple-label-secondary)]">{t("admin.monthlyNoEmployees")}</p>
       )}
 
-      {!loading && !error && data && data.rows.length > 0 && (
+      {!periodTooLong &&
+        !periodBlocked &&
+        !loading &&
+        !error &&
+        data &&
+        data.rows.length > 0 &&
+        filteredRows.length === 0 && (
+          <p className="mt-6 text-[0.9375rem] text-[var(--apple-label-secondary)]">
+            {t("admin.monthlyFilterEmpty")}
+          </p>
+        )}
+
+      {!periodTooLong && !periodBlocked && !loading && !error && filteredRows.length > 0 && (
         <div className="mt-4 -mx-1 overflow-x-auto">
           <table className="min-w-full border-collapse text-left text-xs">
             <thead>
@@ -207,17 +456,16 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
                 <th className="sticky left-0 z-10 min-w-[7rem] bg-[var(--grouped-bg)] px-2 py-2 font-medium">
                   {t("admin.monthlyColEmployee")}
                 </th>
-                {dayNums.map((d) => {
-                  const dateKey = `${year}-${m}-${String(d).padStart(2, "0")}`;
+                {visibleDayKeys.map((dateKey) => {
                   const isSelected = selectedDate === dateKey;
-                  const hasIn = dayHasCheckIn(d);
+                  const hasIn = dateHasCheckIn(dateKey);
                   return (
-                    <th key={d} className="w-9 px-0.5 py-2 text-center font-normal">
+                    <th key={dateKey} className="w-9 px-0.5 py-2 text-center font-normal">
                       <button
                         type="button"
-                        title={hasIn ? t("admin.monthlyViewOnMap") : undefined}
+                        title={dateKey}
                         disabled={!hasIn}
-                        onClick={() => hasIn && selectDay(d)}
+                        onClick={() => hasIn && selectDate(dateKey)}
                         className={
                           isSelected
                             ? "rounded-lg bg-[var(--apple-blue)]/14 px-1 py-0.5 font-semibold text-[var(--apple-blue)] ring-1 ring-[var(--apple-blue)]/30"
@@ -226,7 +474,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
                               : "cursor-default text-[var(--apple-label-tertiary)]"
                         }
                       >
-                        {d}
+                        {dayHeaderLabel(dateKey)}
                       </button>
                     </th>
                   );
@@ -234,7 +482,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((row, rowIndex) => (
+              {filteredRows.map((row, rowIndex) => (
                 <tr key={row.id} className="border-t border-[var(--separator)]">
                   <td className="sticky left-0 z-10 whitespace-nowrap bg-[var(--grouped-bg)] px-2 py-1.5 text-[var(--foreground)]">
                     <div className="flex items-center gap-2">
@@ -263,14 +511,13 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
                     ]
                       .filter(Boolean)
                       .join("\n");
-                    const dayNum = Number(d.date.slice(8, 10));
                     const clickable = Boolean(d.checkIn);
                     return (
                       <td key={d.date} className="px-0.5 py-1 text-center" title={title}>
                         <button
                           type="button"
                           disabled={!clickable}
-                          onClick={() => clickable && selectDay(dayNum)}
+                          onClick={() => clickable && selectDate(d.date)}
                           className={
                             clickable
                               ? "inline-flex min-h-[1.75rem] min-w-[1.75rem] touch-manipulation items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--apple-blue)]/40"
@@ -312,7 +559,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
         <p className="text-[var(--apple-label-secondary)]">{t("admin.monthlyMapSelectDay")}</p>
         <div className="flex flex-wrap items-center gap-3">
-          {selectedDate && dayHasCheckIn(selectedDayNum ?? 0) && (
+          {selectedDate && dateHasCheckIn(selectedDate) && (
             <button
               type="button"
               onClick={() => setMapOpen((v) => !v)}
@@ -346,9 +593,10 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
           </h3>
           <p className="mt-1 text-xs text-[var(--apple-label-secondary)]">{t("admin.monthlyMapLead")}</p>
           <AdminDayAttendanceMap
-            key={`${selectedDate}-${companyId ?? "self"}`}
+            key={`${selectedDate}-${companyId ?? "self"}-${selectDepartmentValue}`}
             date={selectedDate}
             companyId={companyId}
+            departmentId={selectDepartmentValue}
             className="mt-4"
           />
         </section>

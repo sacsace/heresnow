@@ -98,13 +98,16 @@ function shiftCalendarMonth(anchorYmd: string, delta: number): string {
   return `${base.getFullYear()}-${mm}-01`;
 }
 
-function defaultFilters(): SearchFilters {
+function defaultFilters(departmentId = "all"): SearchFilters {
   const { from, to } = previousMonthRange();
-  return { q: "", from, to, status: "", departmentId: "" };
+  return { q: "", from, to, status: "", departmentId };
 }
 
-function filtersDifferFromDefault(f: SearchFilters): boolean {
-  const d = defaultFilters();
+function filtersDifferFromDefault(
+  f: SearchFilters,
+  defaultDepartmentId: string
+): boolean {
+  const d = defaultFilters(defaultDepartmentId);
   return (
     f.q !== d.q ||
     f.from !== d.from ||
@@ -138,21 +141,38 @@ export default function AdminAttendancePage() {
   const [mapTo, setMapTo] = useState<string>(() => todayYmd());
 
   const [departments, setDepartments] = useState<DepartmentLite[]>([]);
+  const [canSelectDepartment, setCanSelectDepartment] = useState(true);
+  const [viewerDepartmentId, setViewerDepartmentId] = useState<string | null>(null);
+  const [scopeReady, setScopeReady] = useState(false);
   const [calendarDetailDate, setCalendarDetailDate] = useState<string | null>(null);
 
   const dateLocale = locale === "en" ? "en-US" : "ko-KR";
+  const defaultDepartmentId = viewerDepartmentId ?? "all";
 
   useEffect(() => {
     let aborted = false;
     void (async () => {
       try {
         const r = await fetch("/api/admin/departments");
-        if (!r.ok) return;
+        if (!r.ok) {
+          if (!aborted) setScopeReady(true);
+          return;
+        }
         const j = await r.json().catch(() => ({}));
         if (aborted) return;
+        const selectable = j.canSelectDepartment !== false;
+        const viewerDept =
+          typeof j.viewerDepartmentId === "string" ? j.viewerDepartmentId : null;
+        const initialDept = selectable ? (viewerDept ?? "all") : (viewerDept ?? "");
+        setCanSelectDepartment(selectable);
+        setViewerDepartmentId(viewerDept);
         setDepartments(Array.isArray(j.departments) ? j.departments : []);
+        setDraft((prev) => ({ ...prev, departmentId: initialDept }));
+        setFilters((prev) => ({ ...prev, departmentId: initialDept }));
+        setScopeReady(true);
       } catch (e) {
         console.error("[attendance load departments]", e);
+        if (!aborted) setScopeReady(true);
       }
     })();
     return () => {
@@ -199,10 +219,11 @@ export default function AdminAttendancePage() {
       const keyword = filters.q.trim();
       if (keyword) q.set("q", keyword);
       if (filters.departmentId) q.set("departmentId", filters.departmentId);
+      else if (!canSelectDepartment) q.set("departmentId", viewerDepartmentId ?? "");
       q.set("format", format);
       return `/api/admin/export?${q.toString()}`;
     },
-    [filters, locale]
+    [filters, locale, canSelectDepartment, viewerDepartmentId]
   );
 
   function startDownloadWithFormat(format: ExportFormat) {
@@ -257,17 +278,38 @@ export default function AdminAttendancePage() {
     if (fetchFilters.departmentId) q.set("departmentId", fetchFilters.departmentId);
     const r = await fetch(`/api/admin/attendance?${q.toString()}`);
     const j = await r.json();
-    if (r.ok) setRows(j.days ?? []);
+    if (r.ok) {
+      setRows(j.days ?? []);
+      if (typeof j.canSelectDepartment === "boolean") {
+        setCanSelectDepartment(j.canSelectDepartment);
+      }
+      if ("viewerDepartmentId" in j) {
+        setViewerDepartmentId(
+          typeof j.viewerDepartmentId === "string" ? j.viewerDepartmentId : null
+        );
+      }
+      if (j.canSelectDepartment === false) {
+        const locked =
+          typeof j.effectiveDepartmentId === "string" ? j.effectiveDepartmentId : "";
+        setDraft((prev) =>
+          prev.departmentId === locked ? prev : { ...prev, departmentId: locked }
+        );
+        setFilters((prev) =>
+          prev.departmentId === locked ? prev : { ...prev, departmentId: locked }
+        );
+      }
+    }
     setLoading(false);
   }, [fetchFilters]);
 
   useEffect(() => {
-    if (tab === "download") {
+    if (!scopeReady) return;
+    if (tab === "download" || tab === "map") {
       setLoading(false);
       return;
     }
     void load();
-  }, [load, tab]);
+  }, [load, tab, scopeReady]);
 
   function applySearch(e: React.FormEvent) {
     e.preventDefault();
@@ -275,7 +317,10 @@ export default function AdminAttendancePage() {
   }
 
   function resetSearch() {
-    const next = defaultFilters();
+    const next = defaultFilters(defaultDepartmentId);
+    if (!canSelectDepartment) {
+      next.departmentId = viewerDepartmentId ?? "";
+    }
     setDraft(next);
     setFilters(next);
   }
@@ -286,7 +331,11 @@ export default function AdminAttendancePage() {
 
   const holidayRows = useMemo(() => rows.filter((r) => r.isHolidayWork), [rows]);
   const displayRows = tab === "holiday" ? holidayRows : rows;
-  const hasActiveFilters = filtersDifferFromDefault(filters);
+  const hasActiveFilters = filtersDifferFromDefault(
+    filters,
+    canSelectDepartment ? defaultDepartmentId : (viewerDepartmentId ?? "")
+  );
+  const mapDepartmentId = filters.departmentId || undefined;
 
   function gotoMonth(delta: number) {
     setCalendarMonth((prev) => shiftCalendarMonth(prev, delta));
@@ -476,13 +525,23 @@ export default function AdminAttendancePage() {
                 </label>
                 <select
                   id="attendance-department"
-                  className="auth-select-field w-full min-h-[2.25rem] rounded-[0.625rem] border border-transparent bg-[var(--fill-secondary)] px-3.5 py-1.5 pr-10 text-[0.875rem] text-[var(--foreground)] outline-none transition-[box-shadow,background-color,border-color] focus:bg-white focus:border-[var(--separator-opaque)] focus:ring-2 focus:ring-[var(--apple-blue)]/18"
+                  className="auth-select-field w-full min-h-[2.25rem] rounded-[0.625rem] border border-transparent bg-[var(--fill-secondary)] px-3.5 py-1.5 pr-10 text-[0.875rem] text-[var(--foreground)] outline-none transition-[box-shadow,background-color,border-color] focus:bg-white focus:border-[var(--separator-opaque)] focus:ring-2 focus:ring-[var(--apple-blue)]/18 disabled:cursor-not-allowed disabled:opacity-70"
                   value={draft.departmentId}
+                  disabled={!canSelectDepartment}
+                  title={
+                    !canSelectDepartment ? t("admin.monthlyDepartmentLockedHint") : undefined
+                  }
                   onChange={(e) =>
                     setDraft((prev) => ({ ...prev, departmentId: e.target.value }))
                   }
+                  suppressHydrationWarning
                 >
-                  <option value="">{t("admin.attendanceFilterDepartmentAll")}</option>
+                  {canSelectDepartment ? (
+                    <option value="all">{t("admin.attendanceFilterDepartmentAll")}</option>
+                  ) : null}
+                  {!canSelectDepartment && departments.length === 0 ? (
+                    <option value="">{t("admin.monthlyDepartmentUnassigned")}</option>
+                  ) : null}
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -526,11 +585,20 @@ export default function AdminAttendancePage() {
 
       {tab === "map" ? (
         mapMode === "single" ? (
-          <AdminDayAttendanceMap key={`single-${mapDate}`} date={mapDate} />
+          <AdminDayAttendanceMap
+            key={`single-${mapDate}-${mapDepartmentId ?? "default"}`}
+            date={mapDate}
+            departmentId={mapDepartmentId}
+          />
         ) : (
-          <AdminDayAttendanceMap key={`range-${mapFrom}-${mapTo}`} from={mapFrom} to={mapTo} />
+          <AdminDayAttendanceMap
+            key={`range-${mapFrom}-${mapTo}-${mapDepartmentId ?? "default"}`}
+            from={mapFrom}
+            to={mapTo}
+            departmentId={mapDepartmentId}
+          />
         )
-      ) : loading ? (
+      ) : !scopeReady || loading ? (
         <p className="text-[1rem] text-[var(--apple-label-secondary)]">{t("common.loading")}</p>
       ) : tab === "calendar" ? (
         <AttendanceCalendarView

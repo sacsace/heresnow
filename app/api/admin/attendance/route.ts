@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { auth } from "@/auth";
 import { aggregateAttendanceByDay, filterAttendanceDayRows } from "@/lib/adminAttendanceByDay";
+import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { applyPendingAutoCheckOutsForCompany } from "@/lib/autoCheckOut";
 import { DEFAULT_COMPANY_TIMEZONE, recordDisplayTimezone } from "@/lib/companyTimezones";
 import { lateMinutesFor, overtimeMinutesFor } from "@/lib/companyWorkSchedule";
@@ -47,7 +48,13 @@ export async function GET(req: Request) {
   if (!companyId) return NextResponse.json({ error: "No company" }, { status: 400 });
 
   const employeeId = url.searchParams.get("employeeId") ?? undefined;
-  const departmentId = url.searchParams.get("departmentId") ?? undefined;
+  const scope = await resolveAdminDepartmentScope({
+    role,
+    companyId,
+    employeeId: session.user.employeeId,
+    requestedDepartmentId: url.searchParams.get("departmentId"),
+  });
+  const departmentId = scope.effectiveDepartmentId;
   const status = url.searchParams.get("status") ?? undefined;
   const from = url.searchParams.get("from") ?? undefined;
   const to = url.searchParams.get("to") ?? undefined;
@@ -165,5 +172,11 @@ export async function GET(req: Request) {
     { from, to, q }
   ).slice(0, limit);
 
-  return NextResponse.json({ timezone: tz, days });
+  return NextResponse.json({
+    timezone: tz,
+    days,
+    viewerDepartmentId: scope.viewerDepartmentId,
+    effectiveDepartmentId: scope.emptyBecauseNoDepartment ? null : scope.effectiveDepartmentId,
+    canSelectDepartment: scope.canSelectDepartment,
+  });
 }

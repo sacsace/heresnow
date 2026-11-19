@@ -34,6 +34,8 @@ type Props = {
   to?: string;
   /** SUPER_ADMIN이 다른 회사 일자 지도를 조회할 때만 지정. */
   companyId?: string;
+  /** 부서 필터 (`all` = 전체, 미지정 시 서버 기본 스코프) */
+  departmentId?: string | null;
   className?: string;
 };
 
@@ -344,7 +346,14 @@ function LeafletMapCanvas({
   );
 }
 
-export function AdminDayAttendanceMap({ date, from, to, companyId, className }: Props) {
+export function AdminDayAttendanceMap({
+  date,
+  from,
+  to,
+  companyId,
+  departmentId,
+  className,
+}: Props) {
   const { t, locale } = useI18n();
   const [baseLayer, setBaseLayer] = useState<MapBaseLayer>("street");
   const [markers, setMarkers] = useState<DayMapMarker[]>([]);
@@ -365,8 +374,9 @@ export function AdminDayAttendanceMap({ date, from, to, companyId, className }: 
       params.set("to", to);
     }
     if (companyId) params.set("companyId", companyId);
+    if (departmentId) params.set("departmentId", departmentId);
     return params.toString();
-  }, [date, from, to, companyId]);
+  }, [date, from, to, companyId, departmentId]);
 
   const handleMapInitError = useCallback((message: string | null) => {
     setMapInitError(message);

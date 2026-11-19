@@ -4,13 +4,21 @@ export const dynamic = "force-dynamic";
 import { auth } from "@/auth";
 import {
   buildMonthlyRows,
+  buildRowsForDayKeys,
+  dayRangeUtc,
   daysInMonth,
+  enumerateDayKeys,
+  inclusiveDayCount,
+  isYmd,
   monthRangeUtc,
 } from "@/lib/adminMonthlyAttendance";
+import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { applyPendingAutoCheckOutsForCompany } from "@/lib/autoCheckOut";
 import { DEFAULT_COMPANY_TIMEZONE } from "@/lib/companyTimezones";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+
+const MAX_DASHBOARD_RANGE_DAYS = 30;
 
 function parseYearMonth(url: URL): { year: number; month: number } | null {
   const y = Number(url.searchParams.get("year"));
@@ -45,10 +53,23 @@ export async function GET(req: Request) {
   }
   if (!companyId) return NextResponse.json({ error: "No company" }, { status: 400 });
 
-  const ym = parseYearMonth(url);
-  if (!ym) {
-    return NextResponse.json({ error: "year and month (1–12) required" }, { status: 400 });
-  }
+  const departmentIdRaw = url.searchParams.get("departmentId");
+  const scope = await resolveAdminDepartmentScope({
+    role,
+    companyId,
+    employeeId: session.user.employeeId,
+    requestedDepartmentId: departmentIdRaw,
+  });
+  const departmentId = scope.effectiveDepartmentId;
+
+  const fromRaw = url.searchParams.get("from")?.trim() || "";
+  const toRaw = url.searchParams.get("to")?.trim() || "";
+  const useRange = Boolean(fromRaw && toRaw);
+
+  let ym = parseYearMonth(url);
+  let dayKeys: string[] | null = null;
+  let rangeStart: Date;
+  let rangeEnd: Date;
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
@@ -57,22 +78,63 @@ export async function GET(req: Request) {
   if (!company) {
     return NextResponse.json({ error: "Company not found" }, { status: 404 });
   }
-
   const tz = company.timezone?.trim() || DEFAULT_COMPANY_TIMEZONE;
-  const { start, end } = monthRangeUtc(ym.year, ym.month, tz);
+
+  if (useRange) {
+    if (!isYmd(fromRaw) || !isYmd(toRaw) || fromRaw > toRaw) {
+      return NextResponse.json(
+        { error: "invalid_period", code: "INVALID_PERIOD" },
+        { status: 400 }
+      );
+    }
+    const count = inclusiveDayCount(fromRaw, toRaw);
+    if (count == null || count >= 31) {
+      return NextResponse.json(
+        {
+          error: "period_too_long",
+          code: "PERIOD_TOO_LONG",
+          maxDays: MAX_DASHBOARD_RANGE_DAYS,
+        },
+        { status: 400 }
+      );
+    }
+    dayKeys = enumerateDayKeys(fromRaw, toRaw);
+    const spanned = dayRangeUtc(fromRaw, toRaw, tz);
+    rangeStart = spanned.start;
+    rangeEnd = spanned.end;
+    const y = Number(fromRaw.slice(0, 4));
+    const m = Number(fromRaw.slice(5, 7));
+    ym = { year: y, month: m };
+  } else {
+    if (!ym) {
+      return NextResponse.json({ error: "year and month (1–12) required" }, { status: 400 });
+    }
+    const spanned = monthRangeUtc(ym.year, ym.month, tz);
+    rangeStart = spanned.start;
+    rangeEnd = spanned.end;
+  }
 
   await applyPendingAutoCheckOutsForCompany(companyId);
 
-  const [employees, records] = await Promise.all([
+  const [employees, records, departments] = await Promise.all([
     prisma.employee.findMany({
-      where: { companyId },
+      where: {
+        companyId,
+        ...(departmentId ? { departmentId } : {}),
+      },
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        departmentId: true,
+        department: { select: { id: true, name: true } },
+      },
     }),
     prisma.attendanceRecord.findMany({
       where: {
         companyId,
-        timestamp: { gte: start, lte: end },
+        timestamp: { gte: rangeStart, lte: rangeEnd },
+        ...(departmentId ? { employee: { departmentId } } : {}),
       },
       select: {
         employeeId: true,
@@ -83,9 +145,30 @@ export async function GET(req: Request) {
         recordTimezone: true,
       },
     }),
+    prisma.department.findMany({
+      where: {
+        companyId,
+        ...(scope.canSelectDepartment
+          ? {}
+          : scope.viewerDepartmentId
+            ? { id: scope.viewerDepartmentId }
+            : { id: "__none__" }),
+      },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
 
-  const rows = buildMonthlyRows(employees, records, ym.year, ym.month, tz);
+  const employeeInputs = employees.map((e) => ({
+    id: e.id,
+    name: e.name,
+    departmentId: e.departmentId,
+    departmentName: e.department?.name ?? null,
+  }));
+
+  const rows = dayKeys
+    ? buildRowsForDayKeys(employeeInputs, records, dayKeys, tz)
+    : buildMonthlyRows(employeeInputs, records, ym!.year, ym!.month, tz);
 
   let completeDays = 0;
   let partialDays = 0;
@@ -99,12 +182,20 @@ export async function GET(req: Request) {
   }
 
   return NextResponse.json({
-    year: ym.year,
-    month: ym.month,
+    year: ym!.year,
+    month: ym!.month,
+    from: useRange ? fromRaw : null,
+    to: useRange ? toRaw : null,
     timezone: tz,
     workDays: company.workDays ?? null,
     companyName: company.name,
-    daysInMonth: daysInMonth(ym.year, ym.month),
+    daysInMonth: daysInMonth(ym!.year, ym!.month),
+    dayKeys: dayKeys ?? rows[0]?.days.map((d) => d.date) ?? [],
+    departments,
+    viewerDepartmentId: scope.viewerDepartmentId,
+    /** UI 표시용 — 소속 없으면 null (조회는 서버에서 빈 결과로 처리) */
+    effectiveDepartmentId: scope.emptyBecauseNoDepartment ? null : scope.effectiveDepartmentId,
+    canSelectDepartment: scope.canSelectDepartment,
     summary: {
       employeeCount: employees.length,
       completeDays,
