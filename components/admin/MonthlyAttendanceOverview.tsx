@@ -190,7 +190,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
 
   function resetFilters() {
     setNameQuery("");
-    setDepartmentId(canSelectDepartment ? (viewerDepartmentId ?? "all") : viewerDepartmentId);
+    setDepartmentId(canSelectDepartment ? "all" : (viewerDepartmentId ?? ""));
     setPeriodFrom("");
     setPeriodTo("");
     setPeriodTooLong(false);
@@ -244,8 +244,8 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
 
   const departments = data?.departments ?? [];
   const selectDepartmentValue =
-    departmentId ?? data?.effectiveDepartmentId ?? viewerDepartmentId ?? "all";
-  const defaultDepartmentValue = viewerDepartmentId ?? "all";
+    departmentId ?? data?.effectiveDepartmentId ?? (canSelectDepartment ? "all" : viewerDepartmentId) ?? "all";
+  const defaultDepartmentValue = canSelectDepartment ? "all" : (viewerDepartmentId ?? "");
   const filtersActive =
     Boolean(nameQuery.trim()) ||
     (canSelectDepartment && selectDepartmentValue !== defaultDepartmentValue) ||

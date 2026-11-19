@@ -19,10 +19,9 @@ export type DepartmentScope = {
 export const NO_DEPARTMENT_SCOPE_ID = "__no_department__";
 
 /**
- * 대시보드 부서 스코프.
+ * 관리자 부서 스코프.
  * - APPROVER: 쿼리 무시, 본인 부서만 (부서 없으면 빈 결과)
- * - COMPANY_ADMIN / HR_MANAGER: 쿼리 없으면 본인 부서 기본, `all`이면 전체
- * - SUPER_ADMIN: 쿼리 없으면 전체
+ * - COMPANY_ADMIN / HR_MANAGER / SUPER_ADMIN: 쿼리 없으면 전체, `all`이면 전체
  */
 export async function resolveAdminDepartmentScope(opts: {
   role: Role;
@@ -79,20 +78,11 @@ export async function resolveAdminDepartmentScope(opts: {
     };
   }
 
-  // 파라미터 없음 → 관리자/인사는 본인 부서 기본, 슈퍼는 전체
-  if (role === "SUPER_ADMIN") {
-    return {
-      viewerDepartmentId,
-      canSelectDepartment,
-      effectiveDepartmentId: null,
-      emptyBecauseNoDepartment: false,
-    };
-  }
-
+  // 파라미터 없음 → 회사관리자·인사·슈퍼는 전체 부서
   return {
     viewerDepartmentId,
     canSelectDepartment,
-    effectiveDepartmentId: viewerDepartmentId,
+    effectiveDepartmentId: null,
     emptyBecauseNoDepartment: false,
   };
 }
