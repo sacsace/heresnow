@@ -14,9 +14,13 @@ import {
   WEAK_PASSWORD_MESSAGE,
   isStrongPassword,
 } from "@/lib/passwordPolicy";
+import { invalidateDoorFaceGallery } from "@/lib/doorAttendance";
+import { invalidateEmployeeFaceCredentials } from "@/lib/faceCredentialCache";
+import { formatPersonDisplayName } from "@/lib/formatPersonDisplayName";
 import { prisma } from "@/lib/prisma";
 import { isShiftCode } from "@/lib/employeeWorkSchedule";
 import { canAssignRole, canDeleteEmployee } from "@/lib/roleHierarchy";
+import { revokeAllUserSessions } from "@/lib/userSessions";
 import { Prisma, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
@@ -299,7 +303,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   const employeeData: Prisma.EmployeeUpdateInput = {
     ...schedulePatch,
-    ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+    ...(parsed.data.name !== undefined
+      ? { name: formatPersonDisplayName(parsed.data.name) }
+      : {}),
     ...(parsed.data.externalEmployeeId !== undefined
       ? { externalEmployeeId: parsed.data.externalEmployeeId }
       : {}),
@@ -438,6 +444,7 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
       companyId: true,
       userId: true,
       name: true,
+      leftAt: true,
       user: { select: { id: true, role: true } },
     },
   });
@@ -474,6 +481,40 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
     }
   }
 
+  // 1단계: 퇴사 — 데이터 유지, 로그인 차단
+  if (existing.leftAt == null) {
+    try {
+      const leftAt = new Date();
+      await prisma.$transaction(async (tx) => {
+        await tx.approvalLog.create({
+          data: {
+            companyId: resolved.companyId,
+            approverId: session.user.id!,
+            action: "USER_RESIGN",
+            targetType: "Employee",
+            targetId: existing.userId,
+          },
+        });
+        await tx.employee.update({
+          where: { id },
+          data: { leftAt },
+        });
+      });
+      await revokeAllUserSessions(existing.userId);
+      invalidateDoorFaceGallery(resolved.companyId);
+      invalidateEmployeeFaceCredentials(id);
+      return NextResponse.json({
+        ok: true,
+        resigned: true,
+        leftAt: leftAt.toISOString(),
+      });
+    } catch (e) {
+      console.error("[employees RESIGN]", e);
+      return NextResponse.json({ error: "Resign failed" }, { status: 500 });
+    }
+  }
+
+  // 2단계: 이미 퇴사 — 하드 삭제
   try {
     await prisma.$transaction(async (tx) => {
       await tx.approvalLog.create({
@@ -488,7 +529,9 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
       // Employee·출퇴근 기록 등은 User/Employee onDelete Cascade 로 정리됨
       await tx.user.delete({ where: { id: existing.userId } });
     });
-    return NextResponse.json({ ok: true });
+    invalidateDoorFaceGallery(resolved.companyId);
+    invalidateEmployeeFaceCredentials(id);
+    return NextResponse.json({ ok: true, deleted: true });
   } catch (e) {
     console.error("[employees DELETE]", e);
     return NextResponse.json({ error: "Delete failed" }, { status: 500 });

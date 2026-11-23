@@ -7,6 +7,7 @@ import {
   inclusiveDayCount,
   type MonthlyEmployeeRow,
 } from "@/lib/adminMonthlyAttendance";
+import { formatPersonDisplayName } from "@/lib/formatPersonDisplayName";
 import {
   btnIcon,
   btnSecondary,
@@ -498,7 +499,12 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
                         className="truncate text-left font-medium text-[var(--apple-blue)] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--apple-blue)]/40 rounded-sm"
                         title={t("admin.monthlyEmployeeDetailOpen")}
                       >
-                        {row.name}
+                        {formatPersonDisplayName(row.name)}
+                        {row.leftAt ? (
+                          <span className="ml-1.5 inline-flex shrink-0 rounded bg-[var(--apple-label-tertiary)]/15 px-1.5 py-0.5 text-[0.625rem] font-semibold text-[var(--apple-label-secondary)]">
+                            {t("admin.monthlyResignedBadge")}
+                          </span>
+                        ) : null}
                       </button>
                     </div>
                   </td>

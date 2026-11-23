@@ -20,6 +20,8 @@ export type MonthlyEmployeeRow = {
   name: string;
   departmentId: string | null;
   departmentName: string | null;
+  /** 퇴사 시각 ISO — 있으면 대시보드에 퇴사 표시 */
+  leftAt?: string | null;
   days: MonthlyDayCell[];
 };
 
@@ -106,6 +108,7 @@ export function buildRowsForDayKeys(
     name: string;
     departmentId?: string | null;
     departmentName?: string | null;
+    leftAt?: Date | string | null;
   }[],
   records: RecordLike[],
   dayKeys: string[],
@@ -156,6 +159,12 @@ export function buildRowsForDayKeys(
     name: e.name,
     departmentId: e.departmentId ?? null,
     departmentName: e.departmentName ?? null,
+    leftAt:
+      e.leftAt == null
+        ? null
+        : e.leftAt instanceof Date
+          ? e.leftAt.toISOString()
+          : String(e.leftAt),
     days: dayKeys.map((date) => {
       const c = byEmpDay.get(e.id)?.get(date);
       if (!c) {
@@ -180,6 +189,7 @@ export function buildMonthlyRows(
     name: string;
     departmentId?: string | null;
     departmentName?: string | null;
+    leftAt?: Date | string | null;
   }[],
   records: RecordLike[],
   year: number,

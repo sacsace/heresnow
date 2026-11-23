@@ -19,6 +19,7 @@ export const EMPLOYEE_SEAT_ORDER: Prisma.EmployeeOrderByWithRelationInput[] = [
 export function billableEmployeeWhere(companyId: string): Prisma.EmployeeWhereInput {
   return {
     companyId,
+    leftAt: null,
     user: { role: { notIn: SEAT_EXEMPT_ROLES } },
   };
 }
@@ -36,7 +37,7 @@ export async function fetchSeatEligibleEmployeeIds(
   if (limit <= 0) return new Set();
 
   const rows = await prisma.employee.findMany({
-    where: { companyId },
+    where: { companyId, leftAt: null },
     orderBy: EMPLOYEE_SEAT_ORDER,
     select: { id: true, user: { select: { role: true } } },
   });

@@ -76,6 +76,7 @@ async function getDoorEmployeesForMatch(companyId: string): Promise<CachedDoorEm
   const employees = await prisma.employee.findMany({
     where: {
       companyId,
+      leftAt: null,
       faceEnrolledAt: { not: null },
       user: { role: { in: DOOR_PUNCHABLE_ROLES } },
     },

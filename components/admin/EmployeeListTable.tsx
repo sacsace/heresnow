@@ -26,6 +26,7 @@ export type EmployeeRow = {
   seatRank?: number;
   isTeamLeader?: boolean;
   punchWithoutFace?: boolean;
+  leftAt?: string | Date | null;
 };
 
 const rowControl =
@@ -483,6 +484,11 @@ export function EmployeeListTable({
                   ) : (
                     <p className={`${rowControlStatic} truncate font-medium`}>
                       {formatPersonDisplayName(e.name)}
+                      {e.leftAt ? (
+                        <span className="ml-1.5 inline-flex shrink-0 rounded bg-[var(--apple-label-tertiary)]/15 px-1.5 py-0.5 text-[0.625rem] font-semibold text-[var(--apple-label-secondary)]">
+                          {t("admin.employeesResignedBadge")}
+                        </span>
+                      ) : null}
                     </p>
                   )}
                 </td>
@@ -584,7 +590,14 @@ export function EmployeeListTable({
                 </td>
                 {showLoginStatus && (
                   <td className={`${empTd} text-center`}>
-                    {e.loginEligible ? (
+                    {e.leftAt ? (
+                      <span
+                        className="inline-flex rounded-md bg-[var(--apple-label-tertiary)]/15 px-1.5 py-0.5 text-[0.6875rem] font-medium leading-none text-[var(--apple-label-secondary)] sm:px-2 sm:text-[0.75rem]"
+                        title={t("admin.employeesResignedBadge")}
+                      >
+                        {t("admin.employeesResignedBadge")}
+                      </span>
+                    ) : e.loginEligible ? (
                       <span
                         className="inline-flex max-w-full truncate rounded-md bg-[var(--apple-green)]/12 px-1.5 py-0.5 text-[0.6875rem] font-medium leading-none text-[var(--apple-green-dark)] sm:px-2 sm:text-[0.75rem]"
                         title={
@@ -719,12 +732,16 @@ export function EmployeeListTable({
                       type="button"
                       className={`${empBtnDanger} whitespace-nowrap`}
                       disabled={!canDeleteThis || isBusy}
-                      title={deleteTitle}
+                      title={
+                        e.leftAt
+                          ? deleteTitle
+                          : t("admin.employeesResignConfirmMessage").replace("{name}", e.name)
+                      }
                       onClick={() => {
                         if (canDeleteThis) onDelete(e);
                       }}
                     >
-                      {t("admin.employeesDelete")}
+                      {e.leftAt ? t("admin.employeesDelete") : t("admin.employeesResign")}
                     </button>
                   ) : null}
                 </td>

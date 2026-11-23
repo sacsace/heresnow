@@ -126,6 +126,7 @@ export async function GET(req: Request) {
       select: {
         id: true,
         name: true,
+        leftAt: true,
         departmentId: true,
         department: { select: { id: true, name: true } },
       },
@@ -162,6 +163,7 @@ export async function GET(req: Request) {
   const employeeInputs = employees.map((e) => ({
     id: e.id,
     name: e.name,
+    leftAt: e.leftAt,
     departmentId: e.departmentId,
     departmentName: e.department?.name ?? null,
   }));

@@ -42,6 +42,7 @@ export async function authorizeCredentials(
     return null;
   }
   if (!user) return null;
+  if (user.employee?.leftAt) return null;
 
   const ok = await bcrypt.compare(password, user.passwordHash);
   if (!ok) return null;

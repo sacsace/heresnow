@@ -105,10 +105,14 @@ export const authConfig = {
               email: true,
               role: true,
               companyId: true,
-              employee: { select: { id: true } },
+              employee: { select: { id: true, leftAt: true } },
             },
           });
           if (!current) {
+            return {};
+          }
+          // 퇴사 처리된 계정은 세션 유지 불가
+          if (current.employee?.leftAt) {
             return {};
           }
           token.role =

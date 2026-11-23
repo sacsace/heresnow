@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { canAssignRole } from "@/lib/roleHierarchy";
 import { resolveEmployeeIdentity } from "@/lib/employeeIdentity";
+import { formatPersonDisplayName } from "@/lib/formatPersonDisplayName";
 import { WEAK_PASSWORD_MESSAGE, isStrongPassword } from "@/lib/passwordPolicy";
 import type { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -23,7 +24,8 @@ export async function createCompanyEmployee(
   input: CreateEmployeeInput,
   opts: { callerRole: Role | string }
 ): Promise<CreateEmployeeResult> {
-  const { companyId, name, password, departmentId, role } = input;
+  const { companyId, password, departmentId, role } = input;
+  const name = formatPersonDisplayName(input.name);
 
   const identity = resolveEmployeeIdentity({
     companyId,

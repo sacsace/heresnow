@@ -2,8 +2,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 import { auth } from "@/auth";
+import { invalidateDoorFaceGallery } from "@/lib/doorAttendance";
+import { invalidateEmployeeFaceCredentials } from "@/lib/faceCredentialCache";
 import { prisma } from "@/lib/prisma";
 import { canDeleteEmployee } from "@/lib/roleHierarchy";
+import { revokeAllUserSessions } from "@/lib/userSessions";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -27,6 +30,9 @@ function resolveCompanyId(
   return { companyId: sessionCompanyId };
 }
 
+/**
+ * 일괄 처리: 재직 → 퇴사, 이미 퇴사 → 하드 삭제.
+ */
 export async function DELETE(req: Request) {
   const session = await auth();
   if (!session?.user?.id || !editRoles.has(session.user.role ?? "")) {
@@ -56,6 +62,7 @@ export async function DELETE(req: Request) {
       id: true,
       userId: true,
       name: true,
+      leftAt: true,
       user: { select: { id: true, role: true } },
     },
   });
@@ -76,13 +83,19 @@ export async function DELETE(req: Request) {
     }
     if (!canDeleteEmployee(session.user.role, emp.user.role, false)) {
       return NextResponse.json(
-        { error: "ROLE_NOT_ALLOWED", message: "권한이 부족하거나 삭제할 수 없는 사용자가 포함되어 있습니다." },
+        {
+          error: "ROLE_NOT_ALLOWED",
+          message: "권한이 부족하거나 삭제할 수 없는 사용자가 포함되어 있습니다.",
+        },
         { status: 403 }
       );
     }
   }
 
-  const deletingAdminCount = employees.filter((e) => e.user.role === "COMPANY_ADMIN").length;
+  const toResign = employees.filter((e) => e.leftAt == null);
+  const toDelete = employees.filter((e) => e.leftAt != null);
+
+  const deletingAdminCount = toDelete.filter((e) => e.user.role === "COMPANY_ADMIN").length;
   if (deletingAdminCount > 0) {
     const adminCount = await prisma.user.count({
       where: { companyId: resolved.companyId, role: "COMPANY_ADMIN" },
@@ -99,21 +112,50 @@ export async function DELETE(req: Request) {
   }
 
   try {
+    const leftAt = new Date();
     await prisma.$transaction(async (tx) => {
-      await tx.approvalLog.createMany({
-        data: employees.map((emp) => ({
-          companyId: resolved.companyId,
-          approverId: session.user.id!,
-          action: "USER_DELETE",
-          targetType: "User",
-          targetId: emp.userId,
-        })),
-      });
-      await tx.user.deleteMany({
-        where: { id: { in: employees.map((e) => e.userId) } },
-      });
+      if (toResign.length > 0) {
+        await tx.approvalLog.createMany({
+          data: toResign.map((emp) => ({
+            companyId: resolved.companyId,
+            approverId: session.user.id!,
+            action: "USER_RESIGN",
+            targetType: "Employee",
+            targetId: emp.userId,
+          })),
+        });
+        await tx.employee.updateMany({
+          where: { id: { in: toResign.map((e) => e.id) } },
+          data: { leftAt },
+        });
+      }
+      if (toDelete.length > 0) {
+        await tx.approvalLog.createMany({
+          data: toDelete.map((emp) => ({
+            companyId: resolved.companyId,
+            approverId: session.user.id!,
+            action: "USER_DELETE",
+            targetType: "User",
+            targetId: emp.userId,
+          })),
+        });
+        await tx.user.deleteMany({
+          where: { id: { in: toDelete.map((e) => e.userId) } },
+        });
+      }
     });
-    return NextResponse.json({ ok: true, deletedCount: employees.length });
+
+    await Promise.all(toResign.map((e) => revokeAllUserSessions(e.userId)));
+    for (const e of [...toResign, ...toDelete]) {
+      invalidateEmployeeFaceCredentials(e.id);
+    }
+    invalidateDoorFaceGallery(resolved.companyId);
+
+    return NextResponse.json({
+      ok: true,
+      resignedCount: toResign.length,
+      deletedCount: toDelete.length,
+    });
   } catch (e) {
     console.error("[employees BULK_DELETE]", e);
     return NextResponse.json({ error: "Delete failed" }, { status: 500 });

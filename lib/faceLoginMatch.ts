@@ -57,6 +57,7 @@ async function loadFaceLoginCandidates(companyId: string): Promise<LoginCandidat
   const employees = await prisma.employee.findMany({
     where: {
       companyId,
+      leftAt: null,
       faceEnrolledAt: { not: null },
       company: { faceRecognitionEnabled: true },
       user: { role: { notIn: ["DOOR", "SUPER_ADMIN"] } },

@@ -118,3 +118,14 @@ export async function revokeUserSession(userId: string, nonce: string): Promise<
     prisma.userSessionKick.deleteMany({ where: { userId, nonce } }).catch(() => {}),
   ]);
 }
+
+/** 퇴사 등 — 해당 계정의 모든 세션 즉시 무효화 */
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await Promise.all([
+    prisma.userSession.deleteMany({ where: { userId } }),
+    prisma.userSessionKick.deleteMany({ where: { userId } }).catch(() => {}),
+    prisma.user
+      .update({ where: { id: userId }, data: { sessionNonce: null } })
+      .catch(() => {}),
+  ]);
+}

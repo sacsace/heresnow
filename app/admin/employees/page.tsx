@@ -74,6 +74,7 @@ type Emp = {
   seatRank?: number;
   isTeamLeader?: boolean;
   punchWithoutFace?: boolean;
+  leftAt?: string | Date | null;
 };
 
 const profileEditRoles = new Set<Role>(["COMPANY_ADMIN", "HR_MANAGER", "SUPER_ADMIN"]);
@@ -600,6 +601,7 @@ export default function AdminEmployeesPage() {
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
+        const isResign = emp.leftAt == null;
         const msg =
           j.error === "CANNOT_DELETE_SELF"
             ? t("admin.employeesCannotDeleteSelf")
@@ -609,15 +611,32 @@ export default function AdminEmployeesPage() {
                 ? t("admin.employeesDeleteNotAllowed")
                 : typeof j.message === "string"
                   ? j.message
-                  : t("admin.employeesDeleteFail");
+                  : isResign
+                    ? t("admin.employeesResignFail")
+                    : t("admin.employeesDeleteFail");
         setRowError(msg);
         return;
       }
-      setEmployees((prev) => prev.filter((x) => x.id !== emp.id));
+      if (j.resigned) {
+        setEmployees((prev) =>
+          annotateEmployeesWithLoginAccess(
+            prev.map((x) =>
+              x.id === emp.id
+                ? { ...x, leftAt: typeof j.leftAt === "string" ? j.leftAt : new Date().toISOString() }
+                : x
+            ),
+            seatInfo?.limit ?? 0
+          )
+        );
+      } else {
+        setEmployees((prev) => prev.filter((x) => x.id !== emp.id));
+      }
       await loadEmployees();
     } catch (err) {
       console.error("[employees delete]", err);
-      setRowError(t("admin.employeesDeleteFail"));
+      setRowError(
+        emp.leftAt == null ? t("admin.employeesResignFail") : t("admin.employeesDeleteFail")
+      );
     } finally {
       setRowBusyId(null);
       setDeleteBusy(false);
@@ -1194,16 +1213,27 @@ export default function AdminEmployeesPage() {
 
       <AppleConfirmDialog
         open={deleteTarget != null || (bulkDeleteIds?.length ?? 0) > 0}
-        title={t("admin.employeesDeleteConfirmTitle")}
+        title={
+          deleteTarget && !deleteTarget.leftAt
+            ? t("admin.employeesResignConfirmTitle")
+            : t("admin.employeesDeleteConfirmTitle")
+        }
         message={
           deleteTarget
-            ? t("admin.employeesDeleteConfirmMessage").replace("{name}", deleteTarget.name)
+            ? (deleteTarget.leftAt
+                ? t("admin.employeesDeleteConfirmMessage")
+                : t("admin.employeesResignConfirmMessage")
+              ).replace("{name}", deleteTarget.name)
             : t("admin.empScheduleBulkDeleteConfirm").replace(
                 "{count}",
                 String(bulkDeleteIds?.length ?? 0)
               )
         }
-        confirmLabel={t("admin.employeesDeleteConfirmAction")}
+        confirmLabel={
+          deleteTarget && !deleteTarget.leftAt
+            ? t("admin.employeesResignConfirmAction")
+            : t("admin.employeesDeleteConfirmAction")
+        }
         cancelLabel={t("common.cancel")}
         destructive
         loading={deleteBusy}

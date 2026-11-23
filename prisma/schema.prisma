@@ -403,6 +403,8 @@ model Employee {
   isTeamLeader       Boolean  @default(false)
   /// 회사 안면 인식이 켜져 있어도 일반 출퇴근 펀치에서 안면 검증 생략
   punchWithoutFace   Boolean  @default(false)
+  /// 퇴사 시각 — 설정 시 로그인 불가, 데이터 유지. 이후 삭제 시 하드 삭제
+  leftAt             DateTime?
   createdAt DateTime @default(now())
 
   attendanceRecords AttendanceRecord[]
@@ -412,6 +414,7 @@ model Employee {
 
   @@index([companyId])
   @@index([departmentId])
+  @@index([companyId, leftAt])
 }
 
 /// 직원당 다중 안면 등록 (패스키와 동일하게 추가·삭제)

@@ -22,7 +22,7 @@ export async function authorizeFaceLogin(
   try {
     user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { employee: { select: { id: true } } },
+      include: { employee: { select: { id: true, leftAt: true } } },
     });
   } catch (e) {
     if (process.env.NODE_ENV === "development") {
@@ -31,7 +31,7 @@ export async function authorizeFaceLogin(
     return null;
   }
 
-  if (!user?.employee?.id) return null;
+  if (!user?.employee?.id || user.employee.leftAt) return null;
   const staySignedIn = parseStaySignedIn(credentials.staySignedIn);
   const { sessionNonce } = await issueUserSession(user.id, sessionMaxAgeSec(staySignedIn));
 

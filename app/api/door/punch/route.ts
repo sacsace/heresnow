@@ -122,6 +122,7 @@ export async function POST(req: Request) {
     where: {
       id: matchedEmployee.id,
       companyId,
+      leftAt: null,
       faceEnrolledAt: { not: null },
       user: { role: { in: DOOR_PUNCHABLE_ROLES } },
     },
