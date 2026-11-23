@@ -9,6 +9,10 @@ import {
 import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { applyPendingAutoCheckOutsForCompany } from "@/lib/autoCheckOut";
 import {
+  ATTENDANCE_EXCLUDED_ROLES,
+  employeeAttendanceListWhere,
+} from "@/lib/employeeActive";
+import {
   dataHeaderRowIndex,
   styleAttendanceDataSheet,
   writeAttendanceLegend,
@@ -194,7 +198,10 @@ export async function GET(req: Request) {
     prisma.attendanceRecord.findMany({
       where: {
         companyId,
-        ...(departmentId ? { employee: { departmentId } } : {}),
+        employee: {
+          user: { role: { notIn: ATTENDANCE_EXCLUDED_ROLES } },
+          ...(departmentId ? { departmentId } : {}),
+        },
         ...(timestampFilter ? { timestamp: timestampFilter } : {}),
       },
       orderBy: { timestamp: "asc" },
@@ -204,21 +211,21 @@ export async function GET(req: Request) {
       },
     }),
     prisma.employee.findMany({
-      where: {
+      where: employeeAttendanceListWhere({
         companyId,
         ...(departmentId ? { departmentId } : {}),
         ...(q
           ? { name: { contains: q, mode: "insensitive" as const } }
           : {}),
-      },
+      }),
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
     prisma.employee.findMany({
-      where: {
+      where: employeeAttendanceListWhere({
         companyId,
         ...(departmentId ? { departmentId } : {}),
-      },
+      }),
       select: {
         id: true,
         workScheduleType: true,

@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { calendarDayInTz, timeInTz } from "@/lib/adminMonthlyAttendance";
 import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { DEFAULT_COMPANY_TIMEZONE, recordDisplayTimezone } from "@/lib/companyTimezones";
+import { ATTENDANCE_EXCLUDED_ROLES } from "@/lib/employeeActive";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
 import { NextResponse } from "next/server";
@@ -93,7 +94,10 @@ export async function GET(req: Request) {
           gte: new Date(rangeStart.getTime() - DAY_PAD_MS),
           lte: new Date(rangeEnd.getTime() + DAY_PAD_MS),
         },
-        ...(departmentId ? { employee: { departmentId } } : {}),
+        employee: {
+          user: { role: { notIn: ATTENDANCE_EXCLUDED_ROLES } },
+          ...(departmentId ? { departmentId } : {}),
+        },
       },
       orderBy: { timestamp: "asc" },
       select: {

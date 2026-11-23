@@ -15,6 +15,10 @@ import {
 import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { applyPendingAutoCheckOutsForCompany } from "@/lib/autoCheckOut";
 import { DEFAULT_COMPANY_TIMEZONE } from "@/lib/companyTimezones";
+import {
+  ATTENDANCE_EXCLUDED_ROLES,
+  employeeAttendanceListWhere,
+} from "@/lib/employeeActive";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -116,12 +120,14 @@ export async function GET(req: Request) {
 
   await applyPendingAutoCheckOutsForCompany(companyId);
 
+  const employeeWhere = employeeAttendanceListWhere({
+    companyId,
+    ...(departmentId ? { departmentId } : {}),
+  });
+
   const [employees, records, departments] = await Promise.all([
     prisma.employee.findMany({
-      where: {
-        companyId,
-        ...(departmentId ? { departmentId } : {}),
-      },
+      where: employeeWhere,
       orderBy: { name: "asc" },
       select: {
         id: true,
@@ -135,7 +141,10 @@ export async function GET(req: Request) {
       where: {
         companyId,
         timestamp: { gte: rangeStart, lte: rangeEnd },
-        ...(departmentId ? { employee: { departmentId } } : {}),
+        employee: {
+          user: { role: { notIn: ATTENDANCE_EXCLUDED_ROLES } },
+          ...(departmentId ? { departmentId } : {}),
+        },
       },
       select: {
         employeeId: true,

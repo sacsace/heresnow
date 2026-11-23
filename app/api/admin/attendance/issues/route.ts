@@ -6,6 +6,7 @@ import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { calendarDayInTz } from "@/lib/adminMonthlyAttendance";
 import { DEFAULT_COMPANY_TIMEZONE, recordDisplayTimezone } from "@/lib/companyTimezones";
 import { lateMinutesFor, parseWorkDays } from "@/lib/companyWorkSchedule";
+import { employeeAttendanceListWhere } from "@/lib/employeeActive";
 import { resolveEmployeeWorkSchedule } from "@/lib/employeeWorkSchedule";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
@@ -127,10 +128,10 @@ export async function GET(req: Request) {
   const totalWorkdays = businessDates.length;
 
   const employees = await prisma.employee.findMany({
-    where: {
+    where: employeeAttendanceListWhere({
       companyId,
       ...(departmentId ? { departmentId } : {}),
-    },
+    }),
     select: {
       id: true,
       name: true,

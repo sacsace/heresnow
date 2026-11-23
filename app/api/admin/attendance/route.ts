@@ -7,6 +7,7 @@ import { resolveAdminDepartmentScope } from "@/lib/adminDepartmentScope";
 import { applyPendingAutoCheckOutsForCompany } from "@/lib/autoCheckOut";
 import { DEFAULT_COMPANY_TIMEZONE, recordDisplayTimezone } from "@/lib/companyTimezones";
 import { lateMinutesFor, overtimeMinutesFor } from "@/lib/companyWorkSchedule";
+import { ATTENDANCE_EXCLUDED_ROLES } from "@/lib/employeeActive";
 import { resolveEmployeeWorkSchedule } from "@/lib/employeeWorkSchedule";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
@@ -113,8 +114,11 @@ export async function GET(req: Request) {
     where: {
       companyId,
       ...(employeeId ? { employeeId } : {}),
-      // 부서 필터 — 해당 부서 소속 직원의 기록만
-      ...(departmentId ? { employee: { departmentId } } : {}),
+      // 출입문(DOOR) 단말 계정 제외 · 선택 부서 필터
+      employee: {
+        user: { role: { notIn: ATTENDANCE_EXCLUDED_ROLES } },
+        ...(departmentId ? { departmentId } : {}),
+      },
       ...(timestampWhere.gte || timestampWhere.lte ? { timestamp: timestampWhere } : {}),
     },
     orderBy: { timestamp: "desc" },

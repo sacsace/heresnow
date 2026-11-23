@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 import { auth } from "@/auth";
 import { calendarDayInTz } from "@/lib/adminMonthlyAttendance";
 import { DEFAULT_COMPANY_TIMEZONE } from "@/lib/companyTimezones";
+import { ATTENDANCE_EXCLUDED_ROLES } from "@/lib/employeeActive";
 import { prisma } from "@/lib/prisma";
 import { fromZonedTime } from "date-fns-tz";
 import { NextResponse } from "next/server";
@@ -51,9 +52,18 @@ export async function GET(req: Request) {
   const dayEnd = fromZonedTime(`${today} 23:59:59.999`, tz);
 
   const [employeeCount, records, pendingExceptions] = await Promise.all([
-    prisma.employee.count({ where: { companyId } }),
+    prisma.employee.count({
+      where: {
+        companyId,
+        user: { role: { notIn: ATTENDANCE_EXCLUDED_ROLES } },
+      },
+    }),
     prisma.attendanceRecord.findMany({
-      where: { companyId, timestamp: { gte: dayStart, lte: dayEnd } },
+      where: {
+        companyId,
+        timestamp: { gte: dayStart, lte: dayEnd },
+        employee: { user: { role: { notIn: ATTENDANCE_EXCLUDED_ROLES } } },
+      },
       select: {
         employeeId: true,
         type: true,
