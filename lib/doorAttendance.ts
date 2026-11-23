@@ -9,12 +9,13 @@ import {
   resolveLateCheckOutTimestamp,
 } from "@/lib/attendancePunchRules";
 import { acquireAttendanceEmployeeLock } from "@/lib/attendanceLock";
-import { matchFaceCredentialsForPunch } from "@/lib/faceCredentials";
+import { type FaceCredentialRow } from "@/lib/faceCredentials";
 import {
   confirmMultiFrameIdentity,
   identifyEmployeeAmongCandidates,
 } from "@/lib/faceIdentityMatch";
 import { resolveFaceIdentityPolicy } from "@/lib/faceIdentityPolicy";
+import { matchFaceHybrid } from "@/lib/faceMatchHybrid";
 import {
   averageFaceDescriptors,
   FACE_DESCRIPTOR_LENGTH,
@@ -53,7 +54,10 @@ export type DoorPunchEligibility = {
 type CachedDoorEmployee = {
   id: string;
   name: string;
+  /** 1:N 식별용 128-d */
   descriptors: number[][];
+  /** 1:1 하이브리드 검증용 (V1 + V2) */
+  credentials: FaceCredentialRow[];
 };
 
 const DOOR_FACE_CACHE_TTL_MS = 60_000;
@@ -78,13 +82,21 @@ async function getDoorEmployeesForMatch(companyId: string): Promise<CachedDoorEm
     select: {
       id: true,
       name: true,
-      faceCredentials: { select: { descriptor: true } },
+      faceCredentials: {
+        select: { id: true, descriptor: true, descriptorV2: true, previewUrl: true },
+      },
     },
   });
 
   const normalizedEmployees = employees
     .map((employee) => {
-      const descriptors = employee.faceCredentials
+      const credentials: FaceCredentialRow[] = employee.faceCredentials.map((cred) => ({
+        id: cred.id,
+        descriptor: cred.descriptor,
+        descriptorV2: cred.descriptorV2,
+        previewUrl: cred.previewUrl,
+      }));
+      const descriptors = credentials
         .map((cred) => parseFaceDescriptor(cred.descriptor))
         .filter((d): d is number[] => d != null);
       if (descriptors.length === 0) return null;
@@ -92,6 +104,7 @@ async function getDoorEmployeesForMatch(companyId: string): Promise<CachedDoorEm
         id: employee.id,
         name: employee.name,
         descriptors,
+        credentials,
       };
     })
     .filter((employee): employee is CachedDoorEmployee => Boolean(employee));
@@ -101,6 +114,15 @@ async function getDoorEmployeesForMatch(companyId: string): Promise<CachedDoorEm
     employees: normalizedEmployees,
   });
   return normalizedEmployees;
+}
+
+/** 도어 모드 로드 시 회사 갤러리 예열 */
+export function prefetchDoorFaceGallery(companyId: string): void {
+  void getDoorEmployeesForMatch(companyId).catch(() => {});
+}
+
+export function invalidateDoorFaceGallery(companyId: string): void {
+  doorEmployeeCache.delete(companyId);
 }
 
 export async function getDoorPunchEligibility(
@@ -231,13 +253,19 @@ export async function createDoorAttendanceRecord(input: {
   return record;
 }
 
+type DoorMatchOpts = {
+  /** InsightFace V2용 JPEG data URL — 있으면 1:1 하이브리드 검증 */
+  faceImageDataUrl?: string | null;
+};
+
 /**
- * 출입문 1:N — 안면 로그인과 동일하게 식별 후 출퇴근 1:1 검증.
+ * 출입문 1:N — V1으로 식별 후 출퇴근 1:1 하이브리드(V1+V2) 검증.
  * (기존 doorMatchThreshold 단독은 로그인보다 엄격해 동일 얼굴이 거절될 수 있었음)
  */
 export async function matchFaceDoorEmployee(
   probe: number[],
-  companyId: string
+  companyId: string,
+  opts?: DoorMatchOpts
 ): Promise<{ id: string; name: string } | null> {
   const employees = await getDoorEmployeesForMatch(companyId);
   if (employees.length === 0) return null;
@@ -258,14 +286,13 @@ export async function matchFaceDoorEmployee(
   const emp = employees.find((e) => e.id === result.employeeId);
   if (!emp) return null;
 
-  const verify = matchFaceCredentialsForPunch(
-    emp.descriptors.map((descriptor, index) => ({
-      id: `${emp.id}:${index}`,
-      descriptor,
-    })),
-    probe
-  );
-  if (!verify.matched) return null;
+  const hybrid = await matchFaceHybrid({
+    credentials: emp.credentials,
+    probe128: probe,
+    faceImageDataUrl: opts?.faceImageDataUrl,
+    purpose: "punch",
+  });
+  if (!hybrid.matched) return null;
 
   return { id: emp.id, name: emp.name };
 }
@@ -273,7 +300,8 @@ export async function matchFaceDoorEmployee(
 /** Multi-frame door identification — 합의 실패 시 평균 단일 프레임으로 폴백(로그인과 동일 경로) */
 export async function matchFaceDoorEmployeeMultiFrame(
   probes: number[][],
-  companyId: string
+  companyId: string,
+  opts?: DoorMatchOpts
 ): Promise<{ id: string; name: string } | null> {
   const unique = dedupeFaceProbes(probes);
   const policy = resolveFaceIdentityPolicy();
@@ -293,13 +321,24 @@ export async function matchFaceDoorEmployeeMultiFrame(
     });
     if (mf.status === "PASS") {
       const emp = employees.find((e) => e.id === mf.employeeId);
-      if (emp) return { id: emp.id, name: emp.name };
+      if (emp) {
+        const averaged = averageFaceDescriptors(unique);
+        if (averaged) {
+          const hybrid = await matchFaceHybrid({
+            credentials: emp.credentials,
+            probe128: averaged,
+            faceImageDataUrl: opts?.faceImageDataUrl,
+            purpose: "punch",
+          });
+          if (hybrid.matched) return { id: emp.id, name: emp.name };
+        }
+      }
     }
   }
 
   const averaged = averageFaceDescriptors(unique.length > 0 ? unique : probes);
   if (!averaged) return null;
-  return matchFaceDoorEmployee(averaged, companyId);
+  return matchFaceDoorEmployee(averaged, companyId, opts);
 }
 
 export function parseDoorFaceDescriptor(raw: unknown): number[] | null {

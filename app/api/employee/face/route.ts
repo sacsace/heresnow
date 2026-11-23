@@ -12,6 +12,11 @@ import {
   syncEmployeeFaceFields,
 } from "@/lib/faceCredentials";
 import {
+  invalidateEmployeeFaceCredentials,
+  warmEmployeeFaceCredentials,
+} from "@/lib/faceCredentialCache";
+import { invalidateDoorFaceGallery } from "@/lib/doorAttendance";
+import {
   countFaceEnrollmentGroups,
   MAX_FACE_ENROLLMENTS,
 } from "@/lib/faceEnrollmentGroups";
@@ -110,6 +115,11 @@ export async function GET() {
   });
   if (!emp) {
     return NextResponse.json({ error: "직원 정보가 없습니다." }, { status: 403 });
+  }
+
+  // 펀치 시 DB 왕복을 줄이도록 본인 템플릿 서버 예열
+  if (emp.faceEnrolledAt) {
+    warmEmployeeFaceCredentials(session.user.employeeId);
   }
 
   const credentialItems = emp.faceCredentials.map((c) => ({
@@ -276,6 +286,9 @@ export async function POST(req: Request) {
       created.map((c) => c.id),
       previewUrl
     );
+    invalidateEmployeeFaceCredentials(session.user.employeeId);
+    invalidateDoorFaceGallery(session.user.companyId);
+    warmEmployeeFaceCredentials(session.user.employeeId);
 
     return NextResponse.json({
       ok: true,
@@ -320,6 +333,9 @@ export async function POST(req: Request) {
 
   await syncEmployeeFaceFields(session.user.employeeId);
   const v2 = await attachDescriptorV2ToCredentials([created.id], previewUrl);
+  invalidateEmployeeFaceCredentials(session.user.employeeId);
+  invalidateDoorFaceGallery(session.user.companyId);
+  warmEmployeeFaceCredentials(session.user.employeeId);
 
   return NextResponse.json({
     ok: true,
@@ -377,6 +393,8 @@ export async function DELETE(req: Request) {
     await prisma.employeeFaceCredential.delete({ where: { id: cred.id } });
   }
   await syncEmployeeFaceFields(session.user.employeeId);
+  invalidateEmployeeFaceCredentials(session.user.employeeId);
+  invalidateDoorFaceGallery(session.user.companyId);
 
   return NextResponse.json({ ok: true });
 }

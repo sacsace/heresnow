@@ -96,7 +96,9 @@ HeresNow의 출퇴근은 **이벤트 스트림 모델**입니다.
 | `lib/employeeWorkSchedule.ts` | 직원별 근무표 해석 |
 | `lib/siteGeofence.ts` | 지오펜스 정책 |
 | `lib/attendanceSiteContext.ts` | GPS 기준 최근접 근무지 |
-| `lib/faceMatch.ts` | 안면 descriptor 매칭 |
+| `lib/faceMatch.ts` / `faceMatchHybrid.ts` | 안면 V1·하이브리드 매칭 |
+| `lib/faceCredentialCache.ts` | 앱 본인 템플릿 예열 캐시 |
+| `lib/doorAttendance.ts` | 출입문 1:N·갤러리 캐시·펀치 |
 | `lib/attendanceLock.ts` | PostgreSQL advisory lock (동시 펀치 방지) |
 | `app/api/attendance/route.ts` | `POST` — 메인 펀치 API |
 | `app/api/attendance/status/route.ts` | `GET` — 클라이언트 상태 |
@@ -358,16 +360,34 @@ reject:
 
 **직원별 예외:** `Employee.punchWithoutFace=true` 이면 해당 직원만 일반 `POST /api/attendance` 펀치에서 안면 검증을 생략한다. 회사 안면 OFF이면 전원 생략과 동일. 출입문(DOOR) 단말·안면 로그인·회사 설정은 변경 없음.
 
+### 13.1 직원 앱 (`POST /api/attendance`)
+
 | 항목 | 값 |
 |------|-----|
-| Descriptor 길이 | 128 |
-| 매칭 threshold | 0.58 (유클리드 거리) |
-| body 필드 | `faceDescriptor: number[128]` |
-| effective (직원 앱) | `faceRecognitionEnabled = company && !punchWithoutFace` (`GET /api/employee/face`) |
+| 매칭 방식 | **본인 1:1** (세션 `employeeId`의 credential만) |
+| V1 | face-api 128-d (`faceDescriptor`) |
+| V2 | InsightFace 512-d (`faceImage` JPEG, `FACE_EMBED_SERVICE_URL` 활성 시) |
+| 채택 | `matchFaceHybrid` — V1·V2 중 **인식률(%)이 높은 통과 경로** |
+| 최소 인식률 | `punchMinConfidencePercent` (기본 **60%**) |
+| 클라이언트 | 출퇴근 **4프레임 평균** + `faceImage` |
+| 예열 | `GET /api/employee/face` 시 서버 메모리에 본인 템플릿 캐시 (펀치 DB 왕복 감소) |
+| effective | `faceRecognitionEnabled = company && !punchWithoutFace` |
 
 관리자는 **직원 목록 → 「안면 인식 생략」** 체크로 `PATCH /api/admin/employees/[id]` `{ punchWithoutFace }` 설정.
 
 MVS 연동 시 CHECK_IN + 안면 매칭 성공 시에만 `faceVerified=true` (생략 직원은 `faceRequired=false`).
+
+### 13.2 출입문 (`POST /api/door/punch`)
+
+| 항목 | 값 |
+|------|-----|
+| 범위 | 도어 세션 **회사(`companyId`)** + 안면 등록 + 펀치 가능 역할 |
+| 1:N | V1 128-d로 후보 식별 (로그인 threshold·margin·template consistency) |
+| 1:1 | 식별 후 `matchFaceHybrid` (V1 + 선택 V2 `faceImage`) |
+| 갤러리 캐시 | 회사 단위 **약 60초** (`prefetchDoorFaceGallery` — 모드 로드 시 예열) |
+| multi-frame | API는 `faceDescriptors` 지원하나, UI는 **평균 단일 descriptor** 사용 (고착·거절 UX 이슈) |
+
+상세·배포: `docs/face-recognition-v2.md`.
 
 ---
 
@@ -597,6 +617,8 @@ flowchart TD
 
 | 날짜 | 내용 |
 |------|------|
+| 2026-11-23 | 안면 §13: 앱 1:1 하이브리드·템플릿 예열, 도어 1:N+V2 faceImage·갤러리 예열 반영 |
+
 | 2026-09-14 | 초과 근무 AUTO/AFTER_APPROVAL, 60분 유예, 근태 신청 OT 비활성 반영 |
 | 2026-09-14 | 재출근: 자정 예외 제거 — 퇴근 후 4시간 필수 |
 | 2026-09-14 | 재출근: 정규 출근 60분 전 창 추가 (새벽 퇴근 후 당일 출근) |

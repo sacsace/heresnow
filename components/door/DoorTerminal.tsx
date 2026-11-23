@@ -120,7 +120,10 @@ export function DoorTerminal() {
   );
 
   const handleVerified = useCallback(
-    async (descriptor: number[]) => {
+    async (
+      descriptor: number[],
+      ctx?: { frameDescriptors?: number[][]; previewUrl?: string | null }
+    ) => {
       if (punchLockRef.current || busy) return false;
 
       punchLockRef.current = true;
@@ -129,12 +132,15 @@ export function DoorTerminal() {
       setMsg(null);
 
       try {
-        // 안면 로그인과 동일: 평균 단일 descriptor.
-        // (다중 프레임+다양성 요구는 가만히 서면 서버 거절, 움직이면 클라이언트 고착)
+        // 평균 단일 descriptor + faceImage(V2).
+        // 다중 프레임 강제 합의는 가만히 서면 거절·움직이면 고착 이슈로 사용하지 않음.
         const r = await fetch("/api/door/punch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ faceDescriptor: descriptor }),
+          body: JSON.stringify({
+            faceDescriptor: descriptor,
+            ...(ctx?.previewUrl ? { faceImage: ctx.previewUrl } : {}),
+          }),
         });
         const j = (await r.json().catch(() => ({}))) as {
           ok?: boolean;

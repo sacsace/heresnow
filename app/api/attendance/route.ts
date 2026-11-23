@@ -23,6 +23,7 @@ import {
 } from "@/lib/companyWorkSchedule";
 import { resolveEmployeeWorkSchedule } from "@/lib/employeeWorkSchedule";
 import { formatInTimeZone } from "date-fns-tz";
+import { getCachedEmployeeFaceCredentials } from "@/lib/faceCredentialCache";
 import { FACE_DESCRIPTOR_LENGTH, parseFaceDescriptor } from "@/lib/faceMatch";
 import { matchFaceHybrid } from "@/lib/faceMatchHybrid";
 import { resolveFaceIdentityPolicy } from "@/lib/faceIdentityPolicy";
@@ -265,10 +266,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const credentials = await prisma.employeeFaceCredential.findMany({
-      where: { employeeId: employee.id },
-      select: { id: true, descriptor: true, descriptorV2: true },
-    });
+    const credentials = await getCachedEmployeeFaceCredentials(employee.id);
     const match = await matchFaceHybrid({
       credentials,
       probe128: probe,

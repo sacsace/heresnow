@@ -20,6 +20,7 @@ import {
 import { doorApiForbidden } from "@/lib/requireDoorRole";
 import { DEFAULT_COMPANY_TIMEZONE } from "@/lib/companyTimezones";
 import { calendarDayInTz } from "@/lib/attendancePunchRules";
+import { isValidFacePreviewUrl } from "@/lib/facePreviewValidation";
 import { resolveEmployeeWorkSchedule } from "@/lib/employeeWorkSchedule";
 import { prisma } from "@/lib/prisma";
 import { subscriptionPunchForbiddenResponse } from "@/lib/requireActiveSubscriptionApi";
@@ -34,6 +35,8 @@ const faceBodySchema = z
     faceDescriptor: descriptorSchema.optional(),
     /** Multi-frame confirmation — min 3 distinct frame descriptors */
     faceDescriptors: z.array(descriptorSchema).min(3).max(8).optional(),
+    /** InsightFace V2 1:1 검증용 JPEG data URL */
+    faceImage: z.string().max(1_000_000).optional(),
   })
   .refine((d) => d.faceDescriptor != null || (d.faceDescriptors?.length ?? 0) >= 3, {
     message: "faceDescriptor or faceDescriptors required",
@@ -73,6 +76,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid_face" }, { status: 400 });
   }
 
+  const faceImageUrl =
+    typeof parsed.data.faceImage === "string" && isValidFacePreviewUrl(parsed.data.faceImage)
+      ? parsed.data.faceImage
+      : null;
+  const matchOpts = { faceImageDataUrl: faceImageUrl };
+
   const [company, matchedEmployee] = await Promise.all([
     prisma.company.findUnique({
       where: { id: companyId },
@@ -88,9 +97,10 @@ export async function POST(req: Request) {
     multiProbes.length >= 3
       ? matchFaceDoorEmployeeMultiFrame(
           dedupeFaceProbes(multiProbes).slice(0, 8),
-          companyId
+          companyId,
+          matchOpts
         )
-      : matchFaceDoorEmployee(singleProbe!, companyId),
+      : matchFaceDoorEmployee(singleProbe!, companyId, matchOpts),
   ]);
 
   if (!company) {
