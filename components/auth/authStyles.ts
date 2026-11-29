@@ -71,7 +71,7 @@ export const authHint = `${hint} text-[0.75rem] sm:text-[0.8125rem]`;
 export const authError = `${errorText} text-center text-[0.8125rem]`;
 
 export const authButtonPrimary =
-  "touch-manipulation w-full rounded-[0.625rem] bg-[var(--apple-blue)] py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#0071e3] active:bg-[#0066cc] disabled:opacity-40 sm:text-[0.9375rem]";
+  "touch-manipulation w-full rounded-[0.625rem] bg-[var(--apple-blue)] py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-40 sm:text-[0.9375rem]";
 
 export const authFooter =
   "mt-5 text-center text-[0.75rem] text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";

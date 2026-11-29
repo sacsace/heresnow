@@ -5,7 +5,6 @@ import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { useI18n } from "@/components/LanguageProvider";
 import { needsIosHomeScreenForPush } from "@/lib/pwaPlatform";
 import {
-  bannerInfo,
   bannerSuccess,
   btnSecondary,
   card,
@@ -222,7 +221,9 @@ export function PushNotificationCard({ className = "" }: Props) {
 
   const statusHint = !mounted || loading
     ? t("account.pushLoading")
-    : iosNeedsHomeScreen
+    : busy
+      ? t(status.subscribed ? "account.pushEnabling" : "account.pushDisabling")
+      : iosNeedsHomeScreen
       ? t("account.pushIosEnableBlocked")
       : !status.dbReady
         ? t("account.pushDbNotReady")
@@ -248,7 +249,7 @@ export function PushNotificationCard({ className = "" }: Props) {
   return (
     <section className={`${card} ${className}`.trim()}>
       <div className={cardHeader}>
-        <p className="text-[0.9375rem] font-semibold text-[var(--foreground)]">{t("account.pushTitle")}</p>
+        <h2 className="text-[0.9375rem] font-semibold text-[var(--foreground)]">{t("account.pushTitle")}</h2>
         <p className="mt-0.5 text-[0.75rem] text-[var(--apple-label-secondary)]">{t("account.pushLead")}</p>
       </div>
       <div className={`${cardBody} flex flex-1 flex-col space-y-3`}>
@@ -258,7 +259,7 @@ export function PushNotificationCard({ className = "" }: Props) {
           <>
             <IosPushInstallGuide />
 
-            <div className="flex items-start justify-between gap-4 rounded-xl bg-[var(--fill-tertiary)] px-4 py-3.5 sm:items-center">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-[var(--fill-tertiary)] px-4 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-[0.9375rem] font-semibold text-[var(--foreground)]">
                   {t("account.pushToggleLabel")}
@@ -275,26 +276,23 @@ export function PushNotificationCard({ className = "" }: Props) {
               />
             </div>
 
-            {error ? <p className={errorText}>{error}</p> : null}
-            {success ? <div className={bannerSuccess}>{success}</div> : null}
-            {mounted && !loading && status.configured && !iosNeedsHomeScreen && permission !== "denied" ? (
-              <div className={bannerInfo}>{t("account.pushToggleHint")}</div>
-            ) : null}
-
             {mounted &&
             !loading &&
             status.configured &&
+            status.subscribed &&
             !iosNeedsHomeScreen &&
             permission !== "denied" ? (
               <button
                 type="button"
                 className={`${btnSecondary} w-full sm:w-auto`}
-                disabled={testBusy || busy || !status.subscribed}
+                disabled={testBusy || busy}
                 onClick={() => void sendTestPush()}
               >
                 {testBusy ? t("account.pushTestSending") : t("account.pushTestButton")}
               </button>
             ) : null}
+            <div role="alert" className="empty:sr-only">{error ? <p className={errorText}>{error}</p> : null}</div>
+            <div role="status" className="empty:sr-only">{success ? <p className={bannerSuccess}>{success}</p> : null}</div>
           </>
         )}
       </div>

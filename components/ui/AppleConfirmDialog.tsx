@@ -119,7 +119,7 @@ export function AppleConfirmDialog({
             className={`rounded-[0.5rem] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors disabled:opacity-40 ${
               destructive
                 ? "bg-[var(--apple-red)] hover:bg-[#e0352b] active:bg-[#c92f26]"
-                : "bg-[var(--apple-blue)] hover:bg-[#0071e3] active:bg-[#0066cc]"
+                : "bg-[var(--apple-blue)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)]"
             }`}
           >
             {loading ? t("common.processing") : confirm}

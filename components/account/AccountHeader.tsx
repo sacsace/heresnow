@@ -37,7 +37,7 @@ export function AccountHeader() {
           <AppLogo href={home} title={t("login.title")} />
           <Link
             href={home}
-            className="hidden text-[0.8125rem] font-medium text-[var(--apple-blue)] hover:text-[#0071e3] sm:inline-flex"
+            className="hidden text-[0.8125rem] font-medium text-[var(--apple-blue)] hover:text-[var(--accent-hover)] sm:inline-flex"
           >
             ← {t("common.backToHome")}
           </Link>

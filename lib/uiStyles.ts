@@ -168,7 +168,7 @@ export const bannerInfo = "rounded-[0.625rem] bg-[var(--apple-blue)]/10 px-3.5 p
 
 /** Buttons */
 export const btnPrimary =
-  "inline-flex min-h-[2.25rem] touch-manipulation items-center justify-center rounded-[0.625rem] bg-[var(--apple-blue)] px-5 py-2.5 text-[0.9375rem] font-semibold text-white transition-colors hover:bg-[#1d4ed8] active:bg-[#1e40af] disabled:opacity-40";
+  "inline-flex min-h-[2.25rem] touch-manipulation items-center justify-center rounded-[0.625rem] bg-[var(--apple-blue)] px-5 py-2.5 text-[0.9375rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-40";
 
 export const btnPrimaryFull = `w-full ${btnPrimary} py-2.5`;
 
@@ -288,7 +288,7 @@ export const chipBtn = (active: boolean) =>
 export const mapSurface =
   "overflow-hidden rounded-2xl bg-[var(--fill-tertiary)] ring-1 ring-black/[0.04]";
 
-export const link = "font-semibold text-[var(--apple-blue)] hover:text-[#0071e3] active:text-[#0066cc]";
+export const link = "font-semibold text-[var(--apple-blue)] hover:text-[var(--accent-hover)] active:text-[var(--accent-active)]";
 
 /** Segmented control (period / billing) */
 export const segmentedWrap = "inline-flex gap-1 rounded-xl bg-[var(--fill-secondary)] p-1";
@@ -407,7 +407,7 @@ export const selectLg =
 
 /** 기본 버튼: 입력 리듬에 맞춘 36~40px 높이. */
 export const btnPrimaryLg =
-  "inline-flex min-h-[2.25rem] touch-manipulation items-center justify-center rounded-[0.625rem] bg-[var(--apple-blue)] px-5 py-2 text-[0.9375rem] font-semibold text-white transition-colors hover:bg-[#0071e3] active:bg-[#0066cc] disabled:opacity-40 sm:min-h-[2.5rem] sm:px-6 sm:text-[1rem]";
+  "inline-flex min-h-[2.25rem] touch-manipulation items-center justify-center rounded-[0.625rem] bg-[var(--apple-blue)] px-5 py-2 text-[0.9375rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-40 sm:min-h-[2.5rem] sm:px-6 sm:text-[1rem]";
 
 /** 폼 그리드 간격 축소. */
 export const formGridLg = "grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2";
@@ -448,13 +448,13 @@ export const selectCompactLg =
   "auth-select-field w-full min-h-[2rem] rounded-[0.625rem] border-0 px-2.5 py-1 pr-8 text-[0.8125rem] text-[var(--foreground)] outline-none transition-[box-shadow,background-color] focus:ring-2 focus:ring-[var(--apple-blue)]/25 sm:text-[0.875rem]";
 
 export const linkBackLg =
-  "inline-flex min-h-[2.75rem] items-center text-[0.9375rem] font-semibold text-[var(--apple-blue)] hover:text-[#0071e3] sm:text-[1rem]";
+  "inline-flex min-h-[2.75rem] items-center text-[0.9375rem] font-semibold text-[var(--apple-blue)] hover:text-[var(--accent-hover)] sm:text-[1rem]";
 
 export const pageMeta =
   "text-[0.8125rem] leading-snug text-[var(--apple-label-secondary)]";
 
 export const linkBack =
-  "inline-flex min-h-[2.25rem] items-center text-[0.8125rem] font-semibold text-[var(--apple-blue)] hover:text-[#0071e3]";
+  "inline-flex min-h-[2.25rem] items-center text-[0.8125rem] font-semibold text-[var(--apple-blue)] hover:text-[var(--accent-hover)]";
 
 /** Keka-style metric tiles */
 export const statGrid = "grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4";
@@ -476,7 +476,7 @@ export const featurePill =
   "inline-flex items-center gap-1 rounded-full bg-[var(--fill-secondary)] px-2.5 py-1 text-[0.6875rem] font-medium text-[var(--apple-label-secondary)] sm:text-[0.75rem]";
 
 export const trustHero =
-  "rounded-xl bg-[var(--fill-tertiary)] px-4 py-3.5 ring-1 ring-black/[0.04] sm:px-4 sm:py-4";
+  "rounded-xl bg-[var(--warm-highlight)] px-4 py-3.5 ring-1 ring-black/[0.04] sm:px-4 sm:py-4";
 
 export const trustHeroTitle =
   "text-[0.875rem] font-semibold leading-snug tracking-tight text-[var(--foreground)]";
@@ -485,7 +485,7 @@ export const trustHeroLead =
   "mt-1 text-[0.75rem] leading-snug text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";
 
 export const btnSuccess =
-  "touch-manipulation rounded-xl bg-[var(--apple-green)] px-5 py-2.5 text-[1rem] font-semibold text-white transition-colors hover:bg-[#30b350] active:bg-[#2da84a] disabled:opacity-40";
+  "touch-manipulation rounded-xl bg-[var(--apple-green)] px-5 py-2.5 text-[1rem] font-semibold text-white transition-colors hover:bg-[var(--apple-green-dark)] active:bg-[var(--apple-green-dark)] disabled:opacity-40";
 
 export const btnSuccessFull = `w-full ${btnSuccess} min-h-[2.75rem] py-2.5`;
 

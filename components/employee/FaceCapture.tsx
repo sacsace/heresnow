@@ -1010,7 +1010,7 @@ export function FaceCapture({
           type="button"
           disabled={!ready || busy || disabled || !!cameraError}
           onClick={() => void runCapture()}
-          className="mt-3 flex min-h-[3rem] w-full touch-manipulation items-center justify-center rounded-xl bg-[var(--apple-blue)] py-3 text-base font-semibold text-white hover:bg-[#0071e3] active:bg-[#0066cc] disabled:opacity-50"
+          className="mt-3 flex min-h-[3rem] w-full touch-manipulation items-center justify-center rounded-xl bg-[var(--apple-blue)] py-3 text-base font-semibold text-white hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-50"
         >
           {busy ? t("employee.faceProcessing") : buttonLabel}
         </button>

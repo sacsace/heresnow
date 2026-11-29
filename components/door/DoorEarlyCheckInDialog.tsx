@@ -247,7 +247,7 @@ export function DoorEarlyCheckInDialog({
                     type="button"
                     disabled={submitting}
                     onClick={() => void goRequest()}
-                    className="rounded-[0.5rem] bg-[var(--apple-blue)] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#0071e3] disabled:opacity-40"
+                    className="rounded-[0.5rem] bg-[var(--apple-blue)] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
                   >
                     {t("door.earlyCheckInRequest")}
                   </button>
@@ -268,7 +268,7 @@ export function DoorEarlyCheckInDialog({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="rounded-[0.5rem] bg-[var(--apple-blue)] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#0071e3]"
+                    className="rounded-[0.5rem] bg-[var(--apple-blue)] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
                   >
                     {t("common.confirm")}
                   </button>
@@ -375,7 +375,7 @@ export function DoorEarlyCheckInDialog({
                 type="button"
                 disabled={submitting || approversLoading || approvers.length === 0}
                 onClick={() => void submitRequest()}
-                className="rounded-[0.5rem] bg-[var(--apple-blue)] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#0071e3] disabled:opacity-40"
+                className="rounded-[0.5rem] bg-[var(--apple-blue)] px-3.5 py-2 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
               >
                 {submitting ? t("common.processing") : t("approvals.submitButton")}
               </button>

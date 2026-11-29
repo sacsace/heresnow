@@ -254,7 +254,7 @@ export function AdminMvsIntegrationHint({ companyId }: Props = {}) {
           ) : null}
 
           <details className="mt-4 group">
-            <summary className="cursor-pointer select-none text-[0.875rem] font-semibold text-[var(--apple-blue)] hover:text-[#0071e3]">
+            <summary className="cursor-pointer select-none text-[0.875rem] font-semibold text-[var(--apple-blue)] hover:text-[var(--accent-hover)]">
               {t("admin.mvsHowToToggle")}
             </summary>
             <ol className="mt-3 list-decimal space-y-2 pl-5 text-[0.875rem] leading-relaxed text-[var(--apple-label-secondary)]">

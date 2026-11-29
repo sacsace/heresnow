@@ -22,7 +22,8 @@ import {
   label,
   segmentedBtn,
   segmentedWrap,
-  successText,
+  bannerSuccess,
+  errorText,
   table,
   tableHead,
   tableRow,
@@ -104,7 +105,8 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
   const [faceEnrolled, setFaceEnrolled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [mapBusy, setMapBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const setPunchError = useCallback((text: string) => setFeedback({ kind: "error", text }), []);
   const [previewCoords, setPreviewCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [companyTimezone, setCompanyTimezone] = useState(DEFAULT_COMPANY_TIMEZONE);
@@ -250,15 +252,15 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
   function onPhotoSelected(file: File | null) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setMsg(t("employee.photoInvalidType"));
+      setPunchError(t("employee.photoInvalidType"));
       return;
     }
     if (file.size > 900_000) {
-      setMsg(t("employee.photoTooLarge"));
+      setPunchError(t("employee.photoTooLarge"));
       clearPhoto();
       return;
     }
-    setMsg(null);
+    setFeedback(null);
     setPhotoFile(file);
   }
 
@@ -365,7 +367,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
 
   async function fileToDataUrl(f: File): Promise<string | null> {
     if (f.size > 900_000) {
-      setMsg(t("employee.photoTooLarge"));
+      setPunchError(t("employee.photoTooLarge"));
       return null;
     }
     return new Promise((resolve, reject) => {
@@ -378,15 +380,15 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
 
   async function loadMapPreview() {
     setMapBusy(true);
-    setMsg(null);
+    setFeedback(null);
     try {
       const pos = await readPositionOnce();
       setPreviewCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
     } catch (e: unknown) {
       if (e && typeof e === "object" && "message" in e) {
-        setMsg(String((e as { message?: string }).message));
+        setPunchError(String((e as { message?: string }).message));
       } else {
-        setMsg(t("employee.geoFail"));
+        setPunchError(t("employee.geoFail"));
       }
     }
     setMapBusy(false);
@@ -395,7 +397,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
   function validateBusinessTripFields(): boolean {
     if (checkInMode !== "businessTrip") return true;
     if (!businessTripReason.trim()) {
-      setMsg(t("employee.businessTripReasonRequired"));
+      setPunchError(t("employee.businessTripReasonRequired"));
       return false;
     }
     return true;
@@ -499,16 +501,16 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
     faceImage?: string | null
   ): Promise<boolean> {
     if (!punchStatus?.canCheckIn) {
-      setMsg(checkInBlockMessage() ?? t("employee.alreadyCheckedIn"));
+      setPunchError(checkInBlockMessage() ?? t("employee.alreadyCheckedIn"));
       return false;
     }
     if (!validateBusinessTripFields()) return false;
     if (punchStatus?.reCheckInApprovalRequired && !reCheckInReason.trim()) {
-      setMsg(t("employee.reCheckInReasonRequired"));
+      setPunchError(t("employee.reCheckInReasonRequired"));
       return false;
     }
 
-    setMsg(null);
+    setFeedback(null);
     setBusy(true);
     try {
       const { lat, lng, accuracy: acc, needsRefine } = await resolveCoordsForPunch();
@@ -541,12 +543,12 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
         ...(faceImage ? { faceImage } : {}),
       });
       if (!result.ok) {
-        setMsg(result.message);
+        setPunchError(result.message);
         setBusy(false);
         return false;
       }
       const j = result.data;
-      setMsg(punchSuccessMessage(j));
+      setFeedback({ kind: "success", text: punchSuccessMessage(j) });
       setMemo("");
       setBusinessTripLocation("");
       setBusinessTripReason("");
@@ -563,9 +565,9 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
       return true;
     } catch (e: unknown) {
       if (e && typeof e === "object" && "message" in e) {
-        setMsg(String((e as { message?: string }).message));
+        setPunchError(String((e as { message?: string }).message));
       } else {
-        setMsg(t("employee.networkError"));
+        setPunchError(t("employee.networkError"));
       }
       setBusy(false);
       return false;
@@ -577,15 +579,15 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
     faceImage?: string | null
   ): Promise<boolean> {
     if (punchStatus?.earlyLeaveExpected && !punchStatus?.lateCheckOutPastWindow && !earlyLeaveReason.trim()) {
-      setMsg(t("employee.earlyLeaveReasonRequired"));
+      setPunchError(t("employee.earlyLeaveReasonRequired"));
       return false;
     }
     if (punchStatus?.overtimeExpected && !punchStatus?.lateCheckOutPastWindow && !overtimeReason.trim()) {
-      setMsg(t("employee.overtimeReasonRequired"));
+      setPunchError(t("employee.overtimeReasonRequired"));
       return false;
     }
 
-    setMsg(null);
+    setFeedback(null);
     setBusy(true);
     try {
       const { lat, lng, accuracy: acc, needsRefine } = await resolveCoordsForPunch();
@@ -611,12 +613,12 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
         ) {
           await reloadPunchStatus();
         }
-        setMsg(result.message);
+        setPunchError(result.message);
         setBusy(false);
         return false;
       }
       const j = result.data;
-      setMsg(punchSuccessMessage(j));
+      setFeedback({ kind: "success", text: punchSuccessMessage(j) });
       setMemo("");
       setEarlyLeaveReason("");
       setOvertimeReason("");
@@ -630,9 +632,9 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
       return true;
     } catch (e: unknown) {
       if (e && typeof e === "object" && "message" in e) {
-        setMsg(String((e as { message?: string }).message));
+        setPunchError(String((e as { message?: string }).message));
       } else {
-        setMsg(t("employee.networkError"));
+        setPunchError(t("employee.networkError"));
       }
       setBusy(false);
       return false;
@@ -745,6 +747,19 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
     </div>
   );
 
+  const showCheckOut = canCheckOut && !punchStatusLoading;
+  const punchFeedback = (
+    <div role="status" aria-atomic="true">
+      {busy ? (
+        <p className={`mt-3 ${bannerInfo}`}>{t("common.processing")}</p>
+      ) : feedback ? (
+        <p className={`mt-3 break-words ${feedback.kind === "success" ? bannerSuccess : errorText}`}>
+          {feedback.text}
+        </p>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className={embedded ? "min-w-0" : "min-w-0 space-y-6 sm:space-y-8"}>
       {!embedded && <AttendanceTrustHero variant="employee" />}
@@ -783,6 +798,8 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
           <p className="text-[0.9375rem] text-[var(--apple-label-secondary)]">{t("common.loading")}</p>
         )}
 
+        {!showCheckIn && !showCheckOut && punchFeedback}
+
         {showFaceEnroll && (
           <div ref={enrollSectionRef} className="mt-4">
             <FaceEnrollmentCapture
@@ -794,9 +811,9 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
               }
               onEnrolled={() => {
                 setFaceEnrolled(true);
-                setMsg(t("employee.faceEnrollOk"));
+                setFeedback({ kind: "success", text: t("employee.faceEnrollOk") });
               }}
-              onError={setMsg}
+              onError={setPunchError}
             />
           </div>
         )}
@@ -884,7 +901,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
                   onVerified={(descriptor, ctx) =>
                     submitCheckIn(descriptor, ctx?.previewUrl)
                   }
-                  onError={setMsg}
+                  onError={setPunchError}
                 />
               </div>
             ) : (
@@ -904,6 +921,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
           </>
         )}
 
+        {showCheckIn && punchFeedback}
         {showCheckIn && checkInMode === "normal" && memoSection}
 
         {showCheckIn && (
@@ -961,7 +979,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
 
         {showCheckIn && locationPreviewSection}
 
-        {canCheckOut && !punchStatusLoading && (
+        {showCheckOut && (
           <div className="mt-6 border-t border-[var(--separator)] pt-5">
             {punchStatus?.lateCheckOutPastWindow && (
               <div className={`${bannerInfo} mb-3 space-y-2`}>
@@ -1068,7 +1086,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
                       if (ok) setCheckOutFaceStarted(false);
                       return ok;
                     }}
-                    onError={setMsg}
+                    onError={setPunchError}
                   />
                 </div>
               )
@@ -1082,12 +1100,12 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
                 {checkOutSubmitLabel}
               </button>
             )}
+            {!showCheckIn && punchFeedback}
             {memoSection}
             {locationPreviewSection}
           </div>
         )}
 
-        {msg && <p className={`mt-3 break-words text-center ${successText}`}>{msg}</p>}
         </div>
       </section>
 

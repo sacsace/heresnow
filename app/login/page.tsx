@@ -29,7 +29,7 @@ import { signIn } from "next-auth/react";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, Suspense, useEffect, useRef, useCallback } from "react";
+import { useState, Suspense, useEffect, useRef, useCallback, type KeyboardEvent } from "react";
 
 type LoginMode = "password" | "face";
 
@@ -290,6 +290,27 @@ function LoginForm() {
     setError(null);
   }
 
+  function handleMethodKeys(event: KeyboardEvent<HTMLDivElement>) {
+    let method: LoginMode;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+        method = mode === "password" ? "face" : "password";
+        break;
+      case "Home":
+        method = "password";
+        break;
+      case "End":
+        method = "face";
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    switchMode(method);
+    event.currentTarget.querySelector<HTMLButtonElement>("#login-method-" + method)?.focus();
+  }
+
   function warmFaceLogin() {
     prefetchFaceRecognition(true);
   }
@@ -321,104 +342,107 @@ function LoginForm() {
         {seatLimitError && <p className={authBannerWarning}>{t("login.errorSeatLimit")}</p>}
         {dbHint && <p className={authBannerWarning}>{dbHint}</p>}
 
-        <div className="mt-5 flex rounded-[0.625rem] bg-[var(--fill-secondary)] p-0.5" role="tablist" aria-label={t("login.submit")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "password"}
-            className={`flex-1 rounded-[0.5rem] py-2 text-[0.8125rem] font-medium transition-colors sm:text-[0.875rem] ${
-              mode === "password"
-                ? "bg-[var(--grouped-bg)] text-[var(--foreground)] shadow-sm"
-                : "text-[var(--apple-label-secondary)]"
-            }`}
-            onClick={() => switchMode("password")}
-          >
-            {t("login.modePassword")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "face"}
-            className={`flex-1 rounded-[0.5rem] py-2 text-[0.8125rem] font-medium transition-colors sm:text-[0.875rem] ${
-              mode === "face"
-                ? "bg-[var(--grouped-bg)] text-[var(--foreground)] shadow-sm"
-                : "text-[var(--apple-label-secondary)]"
-            }`}
-            onMouseEnter={warmFaceLogin}
-            onFocus={warmFaceLogin}
-            onClick={() => switchMode("face")}
-          >
-            {t("login.modeFace")}
-          </button>
+        <div
+          className="mt-5 flex gap-1 rounded-xl bg-[var(--fill-secondary)] p-1"
+          role="tablist"
+          aria-label={t("login.methodLabel")}
+          onKeyDown={handleMethodKeys}
+        >
+          {(["password", "face"] as const).map((method) => {
+            const selected = mode === method;
+            return (
+              <button
+                key={method}
+                id={`login-method-${method}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls="login-method-panel"
+                tabIndex={selected ? 0 : -1}
+                className={`min-h-11 flex-1 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--apple-blue)] sm:text-[0.9375rem] ${
+                  selected
+                    ? "bg-[var(--grouped-bg)] text-[var(--foreground)] shadow-sm ring-1 ring-black/5"
+                    : "text-[var(--apple-label-secondary)] hover:text-[var(--foreground)]"
+                }`}
+                onMouseEnter={method === "face" ? warmFaceLogin : undefined}
+                onFocus={method === "face" ? warmFaceLogin : undefined}
+                onClick={() => switchMode(method)}
+              >
+                {t(method === "face" ? "login.modeFace" : "login.modePassword")}
+              </button>
+            );
+          })}
         </div>
 
-        {mode === "password" ? (
-          passwordFormReady ? (
-            <form onSubmit={onSubmit} className={authFormLogin}>
-              <div className={authFieldGroup} suppressHydrationWarning>
-                <label className={authLabel}>{t("login.email")}</label>
-                <input
-                  type="text"
-                  autoComplete="username webauthn"
-                  className={authInput}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  suppressHydrationWarning
-                />
+        <div id="login-method-panel" role="tabpanel" aria-labelledby={`login-method-${mode}`}>
+          {mode === "password" ? (
+            passwordFormReady ? (
+              <form onSubmit={onSubmit} className={authFormLogin}>
+                <div className={authFieldGroup} suppressHydrationWarning>
+                  <label className={authLabel}>{t("login.email")}</label>
+                  <input
+                    type="text"
+                    autoComplete="username webauthn"
+                    className={authInput}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    suppressHydrationWarning
+                  />
+                </div>
+                <div className={authFieldGroup} suppressHydrationWarning>
+                  <label className={authLabel}>{t("login.password")}</label>
+                  <PasswordInput
+                    autoComplete="current-password"
+                    inputClassName={authInput}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    minLength={MIN_PASSWORD_LENGTH}
+                    required
+                  />
+                  <p className="mt-1 text-[0.75rem] text-[var(--apple-label-secondary)]">
+                    {t("login.passwordHint")}
+                  </p>
+                </div>
+                {error && <p className={authError}>{error}</p>}
+                <button type="submit" disabled={formLoading} className={authButtonPrimary}>
+                  {formLoading ? t("login.submitting") : t("login.submit")}
+                </button>
+                {isMobileOrTablet ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={formLoading || passkeyLoading || !passkeySupported}
+                      className="w-full rounded-[0.625rem] border border-[var(--separator)] bg-[var(--fill-secondary)] py-2 text-[0.875rem] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--fill-secondary-hover)] disabled:opacity-50 sm:text-[0.9375rem]"
+                      onClick={() => void onPasskeyLogin()}
+                    >
+                      {passkeyLoading ? t("login.passkeyChecking") : t("login.passkeySubmit")}
+                    </button>
+                    {!passkeySupported ? (
+                      <p className="text-center text-[0.75rem] text-[var(--apple-label-secondary)]">
+                        {t("login.passkeyNoSupport")}
+                      </p>
+                    ) : null}
+                  </>
+                ) : null}
+              </form>
+            ) : (
+              <div className={`${authFormLogin} text-[0.8125rem] text-[var(--apple-label-secondary)]`}>
+                {t("common.loading")}
               </div>
-              <div className={authFieldGroup} suppressHydrationWarning>
-                <label className={authLabel}>{t("login.password")}</label>
-                <PasswordInput
-                  autoComplete="current-password"
-                  inputClassName={authInput}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={MIN_PASSWORD_LENGTH}
-                  required
-                />
-                <p className="mt-1 text-[0.75rem] text-[var(--apple-label-secondary)]">
-                  {t("login.passwordHint")}
-                </p>
-              </div>
-              {error && <p className={authError}>{error}</p>}
-              <button type="submit" disabled={formLoading} className={authButtonPrimary}>
-                {formLoading ? t("login.submitting") : t("login.submit")}
-              </button>
-              {isMobileOrTablet ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={formLoading || passkeyLoading || !passkeySupported}
-                    className="w-full rounded-[0.625rem] border border-[var(--separator)] bg-[var(--fill-secondary)] py-2 text-[0.875rem] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--fill-secondary-hover)] disabled:opacity-50 sm:text-[0.9375rem]"
-                    onClick={() => void onPasskeyLogin()}
-                  >
-                    {passkeyLoading ? t("login.passkeyChecking") : t("login.passkeySubmit")}
-                  </button>
-                  {!passkeySupported ? (
-                    <p className="text-center text-[0.75rem] text-[var(--apple-label-secondary)]">
-                      {t("login.passkeyNoSupport")}
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-            </form>
+            )
           ) : (
-            <div className={`${authFormLogin} text-[0.8125rem] text-[var(--apple-label-secondary)]`}>
-              {t("common.loading")}
+            <div className={authFormLogin}>
+              <FaceLoginSection
+                callbackUrl={callbackUrl}
+                disabled={formLoading}
+                error={error}
+                onLoadingChange={setFormLoading}
+                onError={setError}
+              />
             </div>
-          )
-        ) : (
-          <div className={authFormLogin}>
-            <FaceLoginSection
-              callbackUrl={callbackUrl}
-              disabled={formLoading}
-              error={error}
-              onLoadingChange={setFormLoading}
-              onError={setError}
-            />
-          </div>
-        )}
+          )}
+        </div>
 
         <p className={`${authFooter} mt-6`}>
           <Link href="/signup" className={authLink}>

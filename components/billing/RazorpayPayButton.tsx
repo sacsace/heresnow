@@ -141,7 +141,7 @@ export function RazorpayPayButton({
         description: companyName,
         order_id: j.orderId,
         prefill: userEmail ? { email: userEmail } : undefined,
-        theme: { color: "#0071e3" },
+        theme: { color: getComputedStyle(document.documentElement).getPropertyValue("--apple-blue").trim() || "#313237" },
         handler: async (response) => {
           try {
             const vr = await fetch("/api/admin/billing/verify-payment", {

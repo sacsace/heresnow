@@ -4,8 +4,8 @@
   "description": "현장 출퇴근 증빙",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#f2f2f7",
+  "background_color": "#e6e2e1",
+  "theme_color": "#e6e2e1",
   "lang": "ko",
   "icons": [
     {

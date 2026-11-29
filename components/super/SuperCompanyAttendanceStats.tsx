@@ -113,7 +113,7 @@ export function SuperCompanyAttendanceStats({ companyId }: Props) {
         </div>
         <button
           type="submit"
-          className="inline-flex h-8 min-h-[2rem] touch-manipulation items-center justify-center rounded-[0.625rem] bg-[var(--apple-blue)] px-3.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#0071e3] active:bg-[#0066cc] disabled:opacity-40"
+          className="inline-flex h-8 min-h-[2rem] touch-manipulation items-center justify-center rounded-[0.625rem] bg-[var(--apple-blue)] px-3.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-40"
         >
           {t("admin.attendanceSearchApply")}
         </button>

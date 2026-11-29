@@ -11,32 +11,35 @@
 @tailwind utilities;
 
 :root {
-  --foreground: #1e293b;
-  --background: #f8fafc;
-  --grouped-bg: #ffffff;
-  --bar-bg: rgba(255, 255, 255, 0.92);
+  --foreground: #313237;
+  --background: #e6e2e1;
+  --grouped-bg: #fcfaf8;
+  --bar-bg: rgba(247, 244, 240, 0.94);
   --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 
-  /* Primary accent + semantic colors (neutral-first palette) */
-  --apple-blue: #2563eb;
-  --apple-green: #15803d;
-  --apple-green-dark: #166534;
-  --apple-red: #b91c1c;
-  --apple-orange: #c2410c;
-  --apple-orange-dark: #9a3412;
-  --pastel-blue-strong: #dbeafe;
+  /* Warm neutrals and functional status colors */
+  --apple-blue: #313237;
+  --accent-hover: #49464a;
+  --accent-active: #25262a;
+  --apple-green: #42624e;
+  --apple-green-dark: #304b3a;
+  --apple-red: #933e39;
+  --apple-orange: #825229;
+  --apple-orange-dark: #633c22;
+  --pastel-blue-strong: #e7ddd9;
+  --warm-highlight: #ded9cf;
 
   /* Labels & fills */
-  --apple-label-secondary: rgba(30, 41, 59, 0.74);
-  --apple-label-tertiary: rgba(51, 65, 85, 0.54);
-  --fill-secondary: rgba(148, 163, 184, 0.16);
-  --fill-secondary-hover: rgba(148, 163, 184, 0.24);
-  --fill-tertiary: rgba(226, 232, 240, 0.65);
+  --apple-label-secondary: #575257;
+  --apple-label-tertiary: #625d60;
+  --fill-secondary: rgba(160, 158, 159, 0.19);
+  --fill-secondary-hover: rgba(160, 158, 159, 0.27);
+  --fill-tertiary: #eeebe7;
 
-  /* Hairline separators (HIG) */
-  --separator: rgba(100, 116, 139, 0.28);
-  --separator-opaque: #dbe3ef;
+  /* Hairline separators */
+  --separator: rgba(98, 93, 96, 0.27);
+  --separator-opaque: #c5c1c0;
 
   /**
    * App shell content column — viewport 전체를 쓰고 max-width 로만 상한.
