@@ -1,7 +1,6 @@
 "use client";
 
-import { AdminDayAttendanceMap } from "@/components/admin/AdminDayAttendanceMap";
-import { MonthlyEmployeeDetailModal } from "@/components/admin/MonthlyEmployeeDetailModal";
+import dynamic from "next/dynamic";
 import { useI18n } from "@/components/LanguageProvider";
 import {
   inclusiveDayCount,
@@ -20,11 +19,21 @@ import {
   selectSm,
 } from "@/lib/uiStyles";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
+const AdminDayAttendanceMap = dynamic(() =>
+  import("@/components/admin/AdminDayAttendanceMap").then((module) => module.AdminDayAttendanceMap)
+);
+const MonthlyEmployeeDetailModal = dynamic(() =>
+  import("@/components/admin/MonthlyEmployeeDetailModal").then((module) => module.MonthlyEmployeeDetailModal)
+);
 
 type DepartmentOption = { id: string; name: string };
 
 type ApiPayload = {
+  page: number;
+  pageCount: number;
+  checkInDates: string[];
   year: number;
   month: number;
   from?: string | null;
@@ -71,6 +80,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<MonthlyEmployeeRow | null>(null);
+  const [page, setPage] = useState(1);
   const [nameQuery, setNameQuery] = useState("");
   /** null = 서버 기본(본인 부서). `"all"` = 전체. */
   const [departmentId, setDepartmentId] = useState<string | null>(null);
@@ -84,7 +94,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
   const periodDayCount = periodReady ? inclusiveDayCount(periodFrom, periodTo) : null;
   const periodBlocked = periodReady && periodDayCount != null && periodDayCount >= 31;
 
-  const load = useCallback(async () => {
+  useEffect(() => {
     if (periodBlocked) {
       setPeriodTooLong(true);
       setData(null);
@@ -96,59 +106,62 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
     setLoading(true);
     setError(null);
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
-    try {
-      const qs = new URLSearchParams();
-      if (companyId) qs.set("companyId", companyId);
-      if (departmentId != null) qs.set("departmentId", departmentId);
-      if (periodReady) {
-        qs.set("from", periodFrom);
-        qs.set("to", periodTo);
-      } else {
-        qs.set("year", String(year));
-        qs.set("month", String(month));
-      }
-      const r = await fetch(`/api/admin/dashboard/monthly?${qs.toString()}`, {
-        signal: controller.signal,
-      });
-      const j = (await r.json().catch(() => ({}))) as ApiPayload & {
-        error?: string;
-        code?: string;
-      };
-      if (!r.ok) {
-        setData(null);
-        if (j.code === "PERIOD_TOO_LONG") {
-          setPeriodTooLong(true);
-          setError(null);
+    let active = true;
+    let timeoutId: number | undefined;
+    async function load() {
+      timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+      try {
+        const qs = new URLSearchParams();
+        if (companyId) qs.set("companyId", companyId);
+        if (departmentId != null) qs.set("departmentId", departmentId);
+        if (nameQuery.trim()) qs.set("name", nameQuery.trim());
+        qs.set("page", String(page));
+        if (periodReady) {
+          qs.set("from", periodFrom);
+          qs.set("to", periodTo);
+        } else {
+          qs.set("year", String(year));
+          qs.set("month", String(month));
+        }
+        const r = await fetch(`/api/admin/dashboard/monthly?${qs.toString()}`, {
+          signal: controller.signal,
+        });
+        const j = (await r.json().catch(() => ({}))) as ApiPayload & {
+          error?: string;
+          code?: string;
+        };
+        if (!active) return;
+        if (controller.signal.aborted) throw new Error("Monthly request timed out");
+        if (!r.ok) {
+          setData(null);
+          if (j.code === "PERIOD_TOO_LONG") {
+            setPeriodTooLong(true);
+            setError(null);
+            return;
+          }
+          setError(typeof j.error === "string" ? j.error : t("admin.monthlyLoadFail"));
           return;
         }
-        setError(typeof j.error === "string" ? j.error : t("admin.monthlyLoadFail"));
-        return;
+        setData(j);
+        const selectable = j.canSelectDepartment !== false;
+        setCanSelectDepartment(selectable);
+        setViewerDepartmentId(j.viewerDepartmentId ?? null);
+      } catch {
+        if (!active) return;
+        setData(null);
+        setError(t("admin.monthlyLoadFail"));
+      } finally {
+        window.clearTimeout(timeoutId);
+        if (active) setLoading(false);
       }
-      setData(j);
-      const selectable = j.canSelectDepartment !== false;
-      setCanSelectDepartment(selectable);
-      setViewerDepartmentId(j.viewerDepartmentId ?? null);
-      if (departmentId == null) {
-        // 서버 기본 스코프를 셀렉트에 반영 (승인자·미배정은 "" → 비활성 표시)
-        setDepartmentId(
-          j.effectiveDepartmentId ?? (selectable ? "all" : "")
-        );
-      } else if (!selectable) {
-        const locked = j.effectiveDepartmentId ?? "";
-        if (departmentId !== locked) setDepartmentId(locked);
-      }
-      if (periodReady && j.year && j.month) {
-        setYear(j.year);
-        setMonth(j.month);
-      }
-    } catch {
-      setData(null);
-      setError(t("admin.monthlyLoadFail"));
-    } finally {
-      window.clearTimeout(timeoutId);
-      setLoading(false);
     }
+    const delay = window.setTimeout(() => void load(), nameQuery.trim() ? 250 : 0);
+    return () => {
+      active = false;
+      window.clearTimeout(delay);
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [
     year,
     month,
@@ -159,21 +172,23 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
     periodFrom,
     periodTo,
     periodBlocked,
+    nameQuery,
+    page,
   ]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   useEffect(() => {
     setSelectedDate(null);
     setMapOpen(false);
     setSelectedEmployee(null);
-  }, [year, month, departmentId, periodFrom, periodTo]);
+  }, [year, month, departmentId, periodFrom, periodTo, nameQuery, page]);
+
+  const viewYear = periodReady ? Number(periodFrom.slice(0, 4)) : year;
+  const viewMonth = periodReady ? Number(periodFrom.slice(5, 7)) : month;
 
   function shiftMonth(delta: number) {
-    let m = month + delta;
-    let y = year;
+    setPage(1);
+    let m = viewMonth + delta;
+    let y = viewYear;
     while (m < 1) {
       m += 12;
       y -= 1;
@@ -190,14 +205,18 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
   }
 
   function resetFilters() {
+    setPage(1);
+    setYear(viewYear);
+    setMonth(viewMonth);
     setNameQuery("");
-    setDepartmentId(canSelectDepartment ? "all" : (viewerDepartmentId ?? ""));
+    setDepartmentId(null);
     setPeriodFrom("");
     setPeriodTo("");
     setPeriodTooLong(false);
   }
 
   function onPeriodFromChange(value: string) {
+    setPage(1);
     setPeriodFrom(value);
     if (periodTo && value && periodTo < value) {
       setPeriodTo(value);
@@ -206,8 +225,8 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
 
   const monthLabel =
     locale === "en"
-      ? new Date(year, month - 1, 1).toLocaleDateString("en-US", { year: "numeric", month: "long" })
-      : `${year}년 ${month}월`;
+      ? new Date(viewYear, viewMonth - 1, 1).toLocaleDateString("en-US", { year: "numeric", month: "long" })
+      : `${viewYear}년 ${viewMonth}월`;
 
   const visibleDayKeys = useMemo(() => {
     if (!data) return [] as string[];
@@ -215,37 +234,14 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
     return data.rows[0]?.days.map((d) => d.date) ?? [];
   }, [data]);
 
-  const filteredRows = useMemo(() => {
-    if (!data) return [];
-    const q = nameQuery.trim().toLowerCase();
-    return data.rows.filter((row) => {
-      if (q && !row.name.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [data, nameQuery]);
-
-  const filteredSummary = useMemo(() => {
-    let completeDays = 0;
-    let partialDays = 0;
-    let pendingDays = 0;
-    for (const row of filteredRows) {
-      for (const d of row.days) {
-        if (d.pending) pendingDays++;
-        if (d.checkIn && d.checkOut && !d.incomplete) completeDays++;
-        else if (d.checkIn || d.checkOut) partialDays++;
-      }
-    }
-    return {
-      employeeCount: filteredRows.length,
-      completeDays,
-      partialDays,
-      pendingDays,
-    };
-  }, [filteredRows]);
+  const filteredRows = data?.rows ?? [];
+  const filteredSummary = data?.summary ?? { employeeCount: 0, completeDays: 0, partialDays: 0, pendingDays: 0 };
 
   const departments = data?.departments ?? [];
   const selectDepartmentValue =
-    departmentId ?? data?.effectiveDepartmentId ?? (canSelectDepartment ? "all" : viewerDepartmentId) ?? "all";
+    canSelectDepartment
+      ? departmentId ?? data?.effectiveDepartmentId ?? "all"
+      : data?.effectiveDepartmentId ?? viewerDepartmentId ?? "";
   const defaultDepartmentValue = canSelectDepartment ? "all" : (viewerDepartmentId ?? "");
   const filtersActive =
     Boolean(nameQuery.trim()) ||
@@ -259,7 +255,7 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
   }
 
   function dateHasCheckIn(date: string): boolean {
-    return filteredRows.some((row) => row.days.some((d) => d.date === date && d.checkIn));
+    return data?.checkInDates.includes(date) ?? false;
   }
 
   function dayHeaderLabel(date: string): string {
@@ -308,7 +304,10 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
             type="search"
             className={`${inputCompact} mt-1`}
             value={nameQuery}
-            onChange={(e) => setNameQuery(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setNameQuery(e.target.value);
+            }}
             placeholder={t("admin.monthlySearchPlaceholder")}
             suppressHydrationWarning
           />
@@ -325,7 +324,10 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
                   : selectDepartmentValue
             }
             disabled={!canSelectDepartment}
-            onChange={(e) => setDepartmentId(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setDepartmentId(e.target.value);
+            }}
             title={
               !canSelectDepartment ? t("admin.monthlyDepartmentLockedHint") : undefined
             }
@@ -361,7 +363,10 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
             className={`${inputCompact} mt-1`}
             value={periodTo}
             min={periodFrom || undefined}
-            onChange={(e) => setPeriodTo(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setPeriodTo(e.target.value);
+            }}
             suppressHydrationWarning
           />
         </label>
@@ -583,14 +588,28 @@ export function MonthlyAttendanceOverview({ companyId, hideViewAllLink }: Props 
         </div>
       </div>
 
-      <MonthlyEmployeeDetailModal
-        open={selectedEmployee != null}
-        onClose={() => setSelectedEmployee(null)}
-        employee={selectedEmployee}
-        monthLabel={monthLabel}
-        workDays={data?.workDays ?? null}
-        timeZone={data?.timezone}
-      />
+      {data && !loading && data.pageCount > 1 && (
+        <nav aria-label={t("admin.monthlyPagination")} className="mt-4 flex flex-wrap items-center justify-center gap-3">
+          <button type="button" className={btnSecondary} disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>
+            {t("admin.monthlyPreviousPage")}
+          </button>
+          <span className="text-sm tabular-nums">{data.page} / {data.pageCount}</span>
+          <button type="button" className={btnSecondary} disabled={data.page >= data.pageCount} onClick={() => setPage(data.page + 1)}>
+            {t("admin.monthlyNextPage")}
+          </button>
+        </nav>
+      )}
+
+      {selectedEmployee && (
+        <MonthlyEmployeeDetailModal
+          open
+          onClose={() => setSelectedEmployee(null)}
+          employee={selectedEmployee}
+          monthLabel={monthLabel}
+          workDays={data?.workDays ?? null}
+          timeZone={data?.timezone}
+        />
+      )}
 
       {mapOpen && selectedDate && (
         <section className="mt-6 rounded-xl bg-[var(--fill-tertiary)] p-4 sm:p-5">

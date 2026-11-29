@@ -415,6 +415,7 @@ model Employee {
   @@index([companyId])
   @@index([departmentId])
   @@index([companyId, leftAt])
+  @@unique([id, companyId])
 }
 
 /// 직원당 다중 안면 등록 (패스키와 동일하게 추가·삭제)
@@ -477,7 +478,7 @@ model WorkRequest {
   companyId      String
   company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
   employeeId     String
-  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee       Employee         @relation(fields: [employeeId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: Restrict)
   type           WorkRequestType
   /// 회사 타임존 기준 근무일 YYYY-MM-DD (휴가는 시작일)
   workDate       String
@@ -542,7 +543,7 @@ model AttendanceRecord {
   companyId          String
   company            Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   employeeId         String
-  employee           Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employee           Employee          @relation(fields: [employeeId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: Restrict)
   /// 레거시·참고용. 위치만으로 출퇴근할 때는 null
   siteId             String?
   site               Site?             @relation(fields: [siteId], references: [id], onDelete: SetNull)
@@ -583,6 +584,8 @@ model AttendanceRecord {
   @@index([companyId])
   @@index([employeeId])
   @@index([timestamp])
+  @@index([companyId, timestamp])
+  @@index([employeeId, timestamp])
 }
 
 model AttendanceException {
@@ -598,6 +601,7 @@ model AttendanceException {
 
   @@index([companyId])
   @@index([status])
+  @@index([companyId, status])
 }
 
 model ApprovalLog {

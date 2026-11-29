@@ -1,5 +1,4 @@
 import { AdminChrome } from "@/components/admin/AdminChrome";
-import { auth } from "@/auth";
 import { getPlatformMenuFlags } from "@/lib/platformMenuFlags";
 import { prisma } from "@/lib/prisma";
 import { requireConsent } from "@/lib/requireConsent";
@@ -13,19 +12,13 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireConsent();
-  const session = await auth();
-  const menuFlags = await getPlatformMenuFlags();
-
-  let subscriptionExpired = false;
-  const companyId = session?.user?.companyId;
-  if (companyId) {
-    const company = await prisma.company.findUnique({
-      where: { id: companyId },
-      select: { subscriptionEndsAt: true },
-    });
-    subscriptionExpired = isSubscriptionExpired(company?.subscriptionEndsAt ?? null);
-  }
+  const session = await requireConsent();
+  const companyId = session.user.companyId;
+  const [menuFlags, company] = await Promise.all([
+    getPlatformMenuFlags(),
+    companyId ? prisma.company.findUnique({ where: { id: companyId }, select: { subscriptionEndsAt: true } }) : null,
+  ]);
+  const subscriptionExpired = isSubscriptionExpired(company?.subscriptionEndsAt);
 
   return (
     <AdminChrome

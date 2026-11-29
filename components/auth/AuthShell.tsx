@@ -3,30 +3,29 @@
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   authColumnFixed,
-  authLangSlot,
+  authFooterFlow,
   authPage,
-  authViewportFooter,
 } from "@/components/auth/authStyles";
 import type { ReactNode } from "react";
 
 type Props = {
   children: ReactNode;
-  /** 화면 맨 아래 중앙 (저작권 등) */
+  /** Optional legal links and copyright below the form. */
   footer?: ReactNode;
-  /** 동의 화면 등 더 넓은 고정 폭: e.g. !w-[34rem] */
+  /** Overrides the content maximum width for longer forms. */
   className?: string;
 };
 
 export function AuthShell({ children, footer, className = "" }: Props) {
   return (
-    <main className={`${authPage}${footer ? " pb-14 sm:pb-16" : ""}`}>
-      <div className={authLangSlot}>
+    <main className={authPage}>
+      <div className="self-end">
         <LanguageSwitcher variant="auth" />
       </div>
-      <div className={`${authColumnFixed} ${className}`.trim()}>
-        <div className="flex w-full min-w-0 shrink-0 flex-col justify-center py-2">{children}</div>
+      <div className="flex w-full min-w-0 flex-1 items-center justify-center py-4 sm:py-6">
+        <div className={`${authColumnFixed} ${className}`.trim()}>{children}</div>
       </div>
-      {footer ? <div className={authViewportFooter}>{footer}</div> : null}
+      {footer ? <footer className={authFooterFlow}>{footer}</footer> : null}
     </main>
   );
 }

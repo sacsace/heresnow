@@ -34,7 +34,7 @@ import { useState, Suspense, useEffect, useRef, useCallback, type KeyboardEvent 
 type LoginMode = "password" | "face";
 
 function LoginForm() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/";
   const registered = searchParams.get("registered") === "1";
@@ -315,21 +315,16 @@ function LoginForm() {
     prefetchFaceRecognition(true);
   }
 
-  const shellWidth = mode === "face" ? "!w-[26rem] sm:!w-[28rem]" : "!w-[26rem] sm:!w-[27rem]";
+  const shellWidth = mode === "face" ? "sm:!max-w-[28rem]" : "sm:!max-w-[27rem]";
 
   return (
     <AuthShell
       className={shellWidth}
       footer={
-        <div className="pointer-events-auto text-center">
-          <LegalFooterLinks
-            wrap={locale === "en"}
-            className={`mb-2 text-[0.6875rem] sm:text-[0.75rem] ${
-              locale === "en" ? "mx-auto max-w-[22rem]" : "max-w-full"
-            }`}
-          />
+        <>
+          <LegalFooterLinks className="mx-auto mb-2 max-w-full" />
           <p className={authCopyright}>© 2026 Minsub Ventures Private Limited</p>
-        </div>
+        </>
       }
     >
       <div className={authCardLogin}>
@@ -379,8 +374,9 @@ function LoginForm() {
             passwordFormReady ? (
               <form onSubmit={onSubmit} className={authFormLogin}>
                 <div className={authFieldGroup} suppressHydrationWarning>
-                  <label className={authLabel}>{t("login.email")}</label>
+                  <label className={authLabel} htmlFor="login-email">{t("login.email")}</label>
                   <input
+                    id="login-email"
                     type="text"
                     autoComplete="username webauthn"
                     className={authInput}
@@ -391,8 +387,9 @@ function LoginForm() {
                   />
                 </div>
                 <div className={authFieldGroup} suppressHydrationWarning>
-                  <label className={authLabel}>{t("login.password")}</label>
+                  <label className={authLabel} htmlFor="login-password">{t("login.password")}</label>
                   <PasswordInput
+                    id="login-password"
                     autoComplete="current-password"
                     inputClassName={authInput}
                     value={password}
@@ -413,7 +410,7 @@ function LoginForm() {
                     <button
                       type="button"
                       disabled={formLoading || passkeyLoading || !passkeySupported}
-                      className="w-full rounded-[0.625rem] border border-[var(--separator)] bg-[var(--fill-secondary)] py-2 text-[0.875rem] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--fill-secondary-hover)] disabled:opacity-50 sm:text-[0.9375rem]"
+                      className="w-full min-h-11 rounded-[0.625rem] border border-[var(--separator)] bg-[var(--fill-secondary)] py-2 text-[0.875rem] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--fill-secondary-hover)] disabled:opacity-50 sm:text-[0.9375rem]"
                       onClick={() => void onPasskeyLogin()}
                     >
                       {passkeyLoading ? t("login.passkeyChecking") : t("login.passkeySubmit")}

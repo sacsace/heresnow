@@ -3,16 +3,7 @@
 import { useI18n } from "@/components/LanguageProvider";
 import { isSubscriptionExpired } from "@/lib/subscriptionAccess";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-
-type SubscriptionInfo = {
-  subscriptionEndsAt: string | null;
-  timezone: string;
-};
-
-type Props = {
-  companyId?: string;
-};
+import type { AdminTodayStats } from "@/hooks/useAdminTodayStats";
 
 function formatSubscriptionDate(
   iso: string,
@@ -36,26 +27,8 @@ function daysUntil(iso: string): number | null {
 }
 
 /** 회사 시간대 기준으로 구독 만료일을 표시합니다. */
-export function AdminSubscriptionBanner({ companyId }: Props = {}) {
+export function AdminSubscriptionBanner({ info }: { info: Pick<AdminTodayStats, "subscriptionEndsAt" | "timezone"> | null }) {
   const { t, locale } = useI18n();
-  const [info, setInfo] = useState<SubscriptionInfo | null>(null);
-
-  const load = useCallback(async () => {
-    const qs = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
-    const r = await fetch(`/api/admin/dashboard/today${qs}`);
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return;
-    setInfo({
-      subscriptionEndsAt:
-        typeof j.subscriptionEndsAt === "string" ? j.subscriptionEndsAt : null,
-      timezone: typeof j.timezone === "string" ? j.timezone : "Asia/Kolkata",
-    });
-  }, [companyId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
   if (!info) return null;
 
   const endsLabel = info.subscriptionEndsAt
@@ -95,10 +68,6 @@ export function AdminSubscriptionBanner({ companyId }: Props = {}) {
       </p>
     </div>
   );
-
-  if (companyId) {
-    return <div className={placement}>{body}</div>;
-  }
 
   return (
     <Link

@@ -491,7 +491,7 @@ export const btnSuccessFull = `w-full ${btnSuccess} min-h-[2.75rem] py-2.5`;
 
 /** Auth layout — fixed-width centered column (does not stretch with viewport) */
 export const authPageOuter =
-  "auth-surface relative flex min-h-dvh flex-col items-center justify-center px-5 py-8 sm:py-10";
+  "auth-surface relative flex min-h-dvh flex-col items-center px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] sm:px-6";
 
 /** Up to 352px / 384px — 좁은 모바일에서는 가용 폭에 맞춰 축소 */
 export const authColumn =

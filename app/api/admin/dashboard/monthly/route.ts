@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
 const MAX_DASHBOARD_RANGE_DAYS = 30;
+const PAGE_SIZE = 50;
 
 function parseYearMonth(url: URL): { year: number; month: number } | null {
   const y = Number(url.searchParams.get("year"));
@@ -57,6 +58,9 @@ export async function GET(req: Request) {
   }
   if (!companyId) return NextResponse.json({ error: "No company" }, { status: 400 });
 
+  const nameQuery = url.searchParams.get("name")?.trim().toLowerCase() ?? "";
+  const rawPage = Number(url.searchParams.get("page") ?? 1);
+  const requestedPage = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const departmentIdRaw = url.searchParams.get("departmentId");
   const scope = await resolveAdminDepartmentScope({
     role,
@@ -169,7 +173,7 @@ export async function GET(req: Request) {
     }),
   ]);
 
-  const employeeInputs = employees.map((e) => ({
+  const employeeInputs = employees.filter((employee) => employee.name.toLowerCase().includes(nameQuery)).map((e) => ({
     id: e.id,
     name: e.name,
     leftAt: e.leftAt,
@@ -184,15 +188,24 @@ export async function GET(req: Request) {
   let completeDays = 0;
   let partialDays = 0;
   let pendingDays = 0;
+  const checkInDates = new Set<string>();
   for (const row of rows) {
     for (const d of row.days) {
       if (d.pending) pendingDays++;
+      if (d.checkIn) checkInDates.add(d.date);
       if (d.checkIn && d.checkOut && !d.incomplete) completeDays++;
       else if (d.checkIn || d.checkOut) partialDays++;
     }
   }
 
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(requestedPage, pageCount);
+  const start = (page - 1) * PAGE_SIZE;
+
   return NextResponse.json({
+    page,
+    pageCount,
+    checkInDates: [...checkInDates],
     year: ym!.year,
     month: ym!.month,
     from: useRange ? fromRaw : null,
@@ -208,11 +221,11 @@ export async function GET(req: Request) {
     effectiveDepartmentId: scope.emptyBecauseNoDepartment ? null : scope.effectiveDepartmentId,
     canSelectDepartment: scope.canSelectDepartment,
     summary: {
-      employeeCount: employees.length,
+      employeeCount: employeeInputs.length,
       completeDays,
       partialDays,
       pendingDays,
     },
-    rows,
+    rows: rows.slice(start, start + PAGE_SIZE),
   });
 }

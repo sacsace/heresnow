@@ -3,40 +3,20 @@
 import { useI18n } from "@/components/LanguageProvider";
 import { link, pageSubtitle, sectionLabel, statCard, statGrid, statLabel, statValue } from "@/lib/uiStyles";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-
-type TodayStats = {
-  date: string;
-  checkedIn: number;
-  checkedOut: number;
-  completePairs: number;
-  employeeCount: number;
-  businessTrips: number;
-  lateCount: number;
-  pendingExceptions: number;
-};
+import { useAdminTodayStats, type AdminTodayStats } from "@/hooks/useAdminTodayStats";
 
 type Props = {
   /** SUPER_ADMIN이 다른 회사의 대시보드를 볼 때만 지정. 미지정 시 세션 회사 사용. */
   companyId?: string;
+  stats?: AdminTodayStats | null;
   /** 우측 상단 "전체 보기" 링크를 숨기고 싶을 때 (super 컨텍스트 등) */
   hideViewAllLink?: boolean;
 };
 
-export function AdminTodayOverview({ companyId, hideViewAllLink }: Props = {}) {
+export function AdminTodayOverview({ companyId, hideViewAllLink, stats: sharedStats }: Props = {}) {
   const { t, locale } = useI18n();
-  const [stats, setStats] = useState<TodayStats | null>(null);
-
-  const load = useCallback(async () => {
-    const qs = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
-    const r = await fetch(`/api/admin/dashboard/today${qs}`);
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) setStats(j as TodayStats);
-  }, [companyId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const ownStats = useAdminTodayStats(companyId, sharedStats === undefined);
+  const stats = sharedStats === undefined ? ownStats : sharedStats;
 
   if (!stats) return null;
 

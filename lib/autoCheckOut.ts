@@ -263,16 +263,30 @@ export async function applyPendingAutoCheckOutsForCompany(
   companyId: string,
   now = new Date()
 ): Promise<number> {
-  const latestByEmployee = await prisma.attendanceRecord.findMany({
-    where: { companyId },
-    orderBy: { timestamp: "desc" },
-    distinct: ["employeeId"],
-    select: { employeeId: true, type: true },
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { timezone: true },
   });
+  if (!company) return 0;
+  const timeZone = company.timezone?.trim() || "UTC";
+
+  // Inspect only the latest record per employee before running the correction transaction.
+  const openCheckIns = await prisma.$queryRaw<{ employeeId: string; timestamp: Date }[]>`
+    SELECT employee."id" AS "employeeId", latest."timestamp"
+    FROM "Employee" AS employee
+    CROSS JOIN LATERAL (
+      SELECT record."timestamp", record."type"
+      FROM "AttendanceRecord" AS record
+      WHERE record."employeeId" = employee."id" AND record."companyId" = ${companyId}
+      ORDER BY record."timestamp" DESC
+      LIMIT 1
+    ) AS latest
+    WHERE employee."companyId" = ${companyId} AND latest."type" = 'CHECK_IN'
+  `;
 
   let count = 0;
-  for (const row of latestByEmployee) {
-    if (row.type !== "CHECK_IN") continue;
+  for (const row of openCheckIns) {
+    if (!isAutoCheckOutDue(row.timestamp, now, timeZone)) continue;
     const id = await applyPendingAutoCheckOutForEmployee({
       employeeId: row.employeeId,
       companyId,

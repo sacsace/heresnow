@@ -5,10 +5,12 @@ import { AdminSubscriptionBanner } from "@/components/admin/AdminSubscriptionBan
 import { AdminMvsIntegrationHint } from "@/components/admin/AdminMvsIntegrationHint";
 import { MonthlyAttendanceOverview } from "@/components/admin/MonthlyAttendanceOverview";
 import { useI18n } from "@/components/LanguageProvider";
+import { useAdminTodayStats } from "@/hooks/useAdminTodayStats";
 import { pageStack, pageSubtitle, pageTitle } from "@/lib/uiStyles";
 
 export default function AdminHomePage() {
   const { t } = useI18n();
+  const stats = useAdminTodayStats();
   return (
     <div className={pageStack}>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -16,10 +18,10 @@ export default function AdminHomePage() {
           <h1 className={pageTitle}>{t("admin.homeTitle")}</h1>
           <p className={pageSubtitle}>{t("admin.homeLead")}</p>
         </div>
-        <AdminSubscriptionBanner />
+        <AdminSubscriptionBanner info={stats} />
       </header>
 
-      <AdminTodayOverview />
+      <AdminTodayOverview stats={stats} />
 
       <MonthlyAttendanceOverview />
 

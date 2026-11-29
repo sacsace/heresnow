@@ -14,4 +14,5 @@ export async function requireConsent() {
 
   if (!user) redirect("/login?session=invalid");
   if (!user.consentGivenAt) redirect("/consent");
+  return session;
 }

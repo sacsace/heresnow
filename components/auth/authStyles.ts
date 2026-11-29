@@ -28,9 +28,8 @@ export const authShellSignupWidth = "!max-w-[28rem] sm:!max-w-[32rem]";
 /** @deprecated use authShellSignupWidth */
 export const authColumnSignup = authShellSignupWidth;
 
-/** 화면 맨 아래 중앙 (뷰포트 기준) */
-export const authViewportFooter =
-  "pointer-events-none fixed inset-x-0 bottom-0 z-10 flex justify-center pb-5 sm:pb-6";
+/** Keep legal links below the form even when the viewport is short. */
+export const authFooterFlow = "w-full min-w-0 max-w-xl pb-1 pt-3 text-center";
 
 /** 뷰포트 하단 저작권 문구 */
 export const authCopyright =
@@ -62,7 +61,7 @@ export const authLabel =
   "block text-[0.75rem] font-medium text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";
 
 export const authInput =
-  "w-full rounded-[0.625rem] border-0 bg-[var(--fill-secondary)] px-3.5 py-2 text-[0.875rem] text-[var(--foreground)] outline-none transition-[box-shadow,background-color] placeholder:text-[var(--apple-label-tertiary)] focus:bg-[var(--fill-secondary-hover)] focus:ring-2 focus:ring-[var(--apple-blue)]/25 sm:text-[0.9375rem]";
+  "w-full min-h-11 rounded-[0.625rem] border-0 bg-[var(--fill-secondary)] px-3.5 py-2 text-base text-[var(--foreground)] outline-none transition-[box-shadow,background-color] placeholder:text-[var(--apple-label-tertiary)] focus:bg-[var(--fill-secondary-hover)] focus:ring-2 focus:ring-[var(--apple-blue)]/25 sm:text-[0.9375rem]";
 
 export const authSelect = `${select} py-2 text-[0.875rem] sm:text-[0.9375rem]`;
 export const authTextarea = `${textarea} min-h-[4.5rem] py-2 text-[0.875rem] sm:text-[0.9375rem]`;
@@ -71,7 +70,7 @@ export const authHint = `${hint} text-[0.75rem] sm:text-[0.8125rem]`;
 export const authError = `${errorText} text-center text-[0.8125rem]`;
 
 export const authButtonPrimary =
-  "touch-manipulation w-full rounded-[0.625rem] bg-[var(--apple-blue)] py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-40 sm:text-[0.9375rem]";
+  "touch-manipulation w-full min-h-11 rounded-[0.625rem] bg-[var(--apple-blue)] py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)] disabled:opacity-40 sm:text-[0.9375rem]";
 
 export const authFooter =
   "mt-5 text-center text-[0.75rem] text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";
