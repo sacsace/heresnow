@@ -1,16 +1,12 @@
 "use client";
 
 import { useI18n } from "@/components/LanguageProvider";
-import { isPushSupported, syncPushSubscriptionToServer } from "@/lib/pushClient";
+import { fetchDevicePushStatus, isPushDisabledOnDevice, isPushSupported, syncPushSubscriptionToServer } from "@/lib/pushClient";
 import { isStandaloneApp, needsIosHomeScreenForPush, PWA_INSTALLED_EVENT } from "@/lib/pwaPlatform";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef } from "react";
-const SESSION_ATTEMPT_KEY = "heresnow_push_auto_attempted";
 
-/**
- * PWA(홈 화면 앱) 설치·실행 시 Web Push 구독을 자동 등록한다.
- * iOS/Android 모두 브라우저 알림 권한 허용 팝업이 1회 표시될 수 있다.
- */
+/** Restore push on the installed app after the browser has granted permission. */
 export function PushAutoEnabler() {
   const { data: session, status } = useSession();
   const { locale } = useI18n();
@@ -23,21 +19,16 @@ export function PushAutoEnabler() {
       if (runningRef.current) return;
       if (!isPushSupported()) return;
       if (needsIosHomeScreenForPush()) return;
-      if (typeof Notification !== "undefined" && Notification.permission === "denied") return;
-      if (sessionStorage.getItem(SESSION_ATTEMPT_KEY) === "1") return;
+      if (Notification.permission !== "granted" || isPushDisabledOnDevice()) return;
 
       runningRef.current = true;
-      sessionStorage.setItem(SESSION_ATTEMPT_KEY, "1");
-
       try {
-        const r = await fetch("/api/user/push-subscription");
-        const j = (await r.json().catch(() => ({}))) as {
-          configured?: boolean;
-          subscribed?: boolean;
-        };
-        if (!j.configured || j.subscribed) return;
-
-        await syncPushSubscriptionToServer(locale);
+        const response = await fetchDevicePushStatus();
+        if (!response.ok) return;
+        const status = (await response.json()) as { configured: boolean; subscribed: boolean };
+        if (status.configured && !status.subscribed) {
+          await syncPushSubscriptionToServer(locale, { requestPermission: false });
+        }
       } catch {
         /* ignore — 사용자는 내 계정에서 수동 설정 가능 */
       } finally {

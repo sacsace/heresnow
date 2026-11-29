@@ -7,7 +7,7 @@ export type UserPushTestResult =
   | { ok: false; error: "NOT_CONFIGURED" | "NO_SUBSCRIPTION" | "DELIVERY_FAILED" };
 
 /** 내 계정 — 즉시 테스트 Web Push 1건 (등록된 모든 기기) */
-export async function sendUserPushTest(userId: string): Promise<UserPushTestResult> {
+export async function sendUserPushTest(userId: string, endpoint?: string): Promise<UserPushTestResult> {
   if (!isWebPushConfigured()) {
     return { ok: false, error: "NOT_CONFIGURED" };
   }
@@ -25,11 +25,12 @@ export async function sendUserPushTest(userId: string): Promise<UserPushTestResu
           body: "이 알림이 보이면 이 기기에서 푸시가 정상 동작하는 것입니다.",
           url: "/account",
           tag: "user-push-test",
-        }
+        },
+    endpoint
   );
 
   if (sent <= 0) {
-    return { ok: false, error: "NO_SUBSCRIPTION" };
+    return { ok: false, error: endpoint ? "DELIVERY_FAILED" : "NO_SUBSCRIPTION" };
   }
 
   return { ok: true, sent };

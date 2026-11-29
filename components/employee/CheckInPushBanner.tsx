@@ -4,7 +4,7 @@ import { IosPushInstallGuide } from "@/components/IosPushInstallGuide";
 import { useI18n } from "@/components/LanguageProvider";
 import { needsIosHomeScreenForPush } from "@/lib/pwaPlatform";
 import { bannerInfo, btnPrimary, btnSecondary } from "@/lib/uiStyles";
-import { isPushSupported, syncPushSubscriptionToServer } from "@/lib/pushClient";
+import { fetchDevicePushStatus, isPushDisabledOnDevice, isPushSupported, PUSH_STATUS_CHANGED, syncPushSubscriptionToServer } from "@/lib/pushClient";
 import { useCallback, useEffect, useState } from "react";
 
 const DISMISS_KEY = "heresnow_push_banner_dismissed";
@@ -32,7 +32,7 @@ export function CheckInPushBanner() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (isDismissed()) {
+    if (isDismissed() || isPushDisabledOnDevice()) {
       setVisible(false);
       return;
     }
@@ -49,7 +49,7 @@ export function CheckInPushBanner() {
       return;
     }
     try {
-      const r = await fetch("/api/user/push-subscription");
+      const r = await fetchDevicePushStatus();
       const j = (await r.json().catch(() => ({}))) as { configured?: boolean; subscribed?: boolean };
       setVisible(Boolean(j.configured && !j.subscribed));
     } catch {
@@ -59,6 +59,9 @@ export function CheckInPushBanner() {
 
   useEffect(() => {
     void refresh();
+    const onStatusChange = () => void refresh();
+    window.addEventListener(PUSH_STATUS_CHANGED, onStatusChange);
+    return () => window.removeEventListener(PUSH_STATUS_CHANGED, onStatusChange);
   }, [refresh]);
 
   async function enable() {

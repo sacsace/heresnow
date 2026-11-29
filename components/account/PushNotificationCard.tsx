@@ -15,11 +15,14 @@ import {
   hint,
 } from "@/lib/uiStyles";
 import {
+  fetchDevicePushStatus,
+  getCurrentPushSubscription,
   isPushSupported,
+  PUSH_STATUS_CHANGED,
   removePushSubscriptionFromServer,
   syncPushSubscriptionToServer,
 } from "@/lib/pushClient";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type PushStatus = {
   configured: boolean;
@@ -41,6 +44,7 @@ type Props = {
 
 export function PushNotificationCard({ className = "" }: Props) {
   const { t, locale } = useI18n();
+  const statusRequest = useRef(0);
   const [mounted, setMounted] = useState(false);
   const [supported, setSupported] = useState(false);
   const [iosNeedsHomeScreen, setIosNeedsHomeScreen] = useState(false);
@@ -61,12 +65,17 @@ export function PushNotificationCard({ className = "" }: Props) {
     }
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (refresh = false) => {
+    const request = ++statusRequest.current;
+    if (!refresh) {
+      setLoading(true);
+      setError(null);
+    }
+    if (typeof Notification !== "undefined") setPermission(Notification.permission);
     try {
-      const r = await fetch("/api/user/push-subscription");
+      const r = await fetchDevicePushStatus();
       const j = (await r.json().catch(() => ({}))) as Partial<PushStatus & { error?: string }>;
+      if (request !== statusRequest.current) return;
       if (!r.ok) {
         setStatus({
           configured: Boolean(j.configured),
@@ -75,9 +84,9 @@ export function PushNotificationCard({ className = "" }: Props) {
           dbReady: j.dbReady !== false,
         });
         if (j.error === "DB_NOT_READY") {
-          setError(t("account.pushDbNotReady"));
+          if (!refresh) setError(t("account.pushDbNotReady"));
         } else {
-          setError(t("account.pushLoadFail"));
+          if (!refresh) setError(t("account.pushLoadFail"));
         }
         return;
       }
@@ -88,16 +97,24 @@ export function PushNotificationCard({ className = "" }: Props) {
         dbReady: j.dbReady !== false,
       });
     } catch {
+      if (request !== statusRequest.current) return;
       setStatus(DEFAULT_STATUS);
-      setError(t("account.pushLoadFail"));
+      if (!refresh) setError(t("account.pushLoadFail"));
     } finally {
-      setLoading(false);
+      if (request === statusRequest.current) setLoading(false);
     }
   }, [t]);
 
   useEffect(() => {
     if (!mounted) return;
     void load();
+    const refresh = () => void load(true);
+    window.addEventListener(PUSH_STATUS_CHANGED, refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener(PUSH_STATUS_CHANGED, refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, [mounted, load]);
 
   async function sendTestPush() {
@@ -115,13 +132,23 @@ export function PushNotificationCard({ className = "" }: Props) {
     setError(null);
     setSuccess(null);
     try {
-      const r = await fetch("/api/user/push-subscription/test", { method: "POST" });
+      const subscription = await getCurrentPushSubscription();
+      if (!subscription || Notification.permission !== "granted") {
+        setError(t("account.pushTestNoSubscription"));
+        await load(true);
+        return;
+      }
+      const r = await fetch("/api/user/push-subscription/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: subscription.endpoint }),
+      });
       const j = (await r.json().catch(() => ({}))) as { error?: string; sent?: number };
       if (!r.ok) {
         if (j.error === "NOT_CONFIGURED") setError(t("account.pushNotConfigured"));
         else if (j.error === "NO_SUBSCRIPTION") setError(t("account.pushTestNoSubscription"));
         else setError(t("account.pushTestFail"));
-        await load();
+        await load(true);
         return;
       }
       setSuccess(t("account.pushTestOk"));
@@ -162,6 +189,7 @@ export function PushNotificationCard({ className = "" }: Props) {
     try {
       if (next) {
         const result = await syncPushSubscriptionToServer(locale);
+        setPermission(Notification.permission);
         if (!result.ok) {
           setStatus((s) => ({ ...s, subscribed: prevSubscribed }));
           if (result.error === "PERMISSION_DENIED") {
@@ -183,7 +211,7 @@ export function PushNotificationCard({ className = "" }: Props) {
         }
         setSuccess(t("account.pushDisabled"));
       }
-      await load();
+      await load(true);
     } catch {
       setStatus((s) => ({ ...s, subscribed: prevSubscribed }));
       setError(next ? t("account.pushEnableFail") : t("account.pushDisableFail"));

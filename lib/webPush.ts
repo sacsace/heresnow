@@ -1,3 +1,4 @@
+import { createECDH } from "node:crypto";
 import type { Locale } from "@/lib/i18n/dictionaries";
 import webpush from "web-push";
 
@@ -23,21 +24,24 @@ function ensureWebPushConfigured(): boolean {
 
   if (!publicKey || !privateKey) return false;
 
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  configured = true;
-  return true;
+  try {
+    const keyPair = createECDH("prime256v1");
+    keyPair.setPrivateKey(Buffer.from(privateKey, "base64url"));
+    if (!keyPair.getPublicKey().equals(Buffer.from(publicKey, "base64url"))) return false;
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+    configured = true;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function isWebPushConfigured(): boolean {
-  return Boolean(
-    process.env.VAPID_PUBLIC_KEY?.trim() &&
-      process.env.VAPID_PRIVATE_KEY?.trim() &&
-      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
-  );
+  return ensureWebPushConfigured();
 }
 
 export function getVapidPublicKey(): string | null {
-  return process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() || process.env.VAPID_PUBLIC_KEY?.trim() || null;
+  return process.env.VAPID_PUBLIC_KEY?.trim() || null;
 }
 
 export async function sendWebPush(

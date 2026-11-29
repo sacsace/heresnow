@@ -5,12 +5,13 @@ import { isWebPushConfigured, sendWebPush, type PushPayload } from "@/lib/webPus
 /** 사용자의 모든 구독 기기에 Web Push 발송 */
 export async function sendPushToUser(
   userId: string,
-  buildPayload: (locale: Locale) => PushPayload
+  buildPayload: (locale: Locale) => PushPayload,
+  endpoint?: string
 ): Promise<number> {
   if (!isWebPushConfigured()) return 0;
 
   const subscriptions = await prisma.pushSubscription.findMany({
-    where: { userId },
+    where: { userId, endpoint },
     select: { id: true, endpoint: true, p256dh: true, auth: true, locale: true },
   });
   if (subscriptions.length === 0) return 0;
