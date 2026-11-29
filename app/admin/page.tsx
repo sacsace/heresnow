@@ -11,7 +11,7 @@ export default function AdminHomePage() {
   const { t } = useI18n();
   return (
     <div className={pageStack}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h1 className={pageTitle}>{t("admin.homeTitle")}</h1>
           <p className={pageSubtitle}>{t("admin.homeLead")}</p>

@@ -424,7 +424,7 @@ export default function SuperPage() {
             <div className="flex items-start justify-between px-5 pt-2 sm:px-6">
               <p className={`${label} !mt-0`}>{t("super.searchCompanies")}</p>
               <p className="text-right text-[0.75rem] text-[var(--apple-red)]">
-                ※ 입력 후 커서가 영역 밖으로 이동하면 자동 저장됩니다.
+                {t("super.companyAutosave")}
               </p>
             </div>
             <div className={`${tableToolbar} pt-1 sm:pt-1`}>

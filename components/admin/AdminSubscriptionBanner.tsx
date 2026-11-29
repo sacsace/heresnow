@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/LanguageProvider";
+import { isSubscriptionExpired } from "@/lib/subscriptionAccess";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -34,7 +35,7 @@ function daysUntil(iso: string): number | null {
   return Math.ceil((d.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
-/** 대시보드 우측 상단용 간결한 구독 만료일 표시 */
+/** 회사 시간대 기준으로 구독 만료일을 표시합니다. */
 export function AdminSubscriptionBanner({ companyId }: Props = {}) {
   const { t, locale } = useI18n();
   const [info, setInfo] = useState<SubscriptionInfo | null>(null);
@@ -61,7 +62,9 @@ export function AdminSubscriptionBanner({ companyId }: Props = {}) {
     ? formatSubscriptionDate(info.subscriptionEndsAt, info.timezone, locale)
     : "—";
   const days = info.subscriptionEndsAt ? daysUntil(info.subscriptionEndsAt) : null;
-  const expired = days !== null && days < 0;
+  const expired = info.subscriptionEndsAt !== null && isSubscriptionExpired(new Date(info.subscriptionEndsAt));
+  const expiresToday = info.subscriptionEndsAt !== null &&
+    endsLabel === formatSubscriptionDate(new Date().toISOString(), info.timezone, locale);
   const expiringSoon = days !== null && days >= 0 && days <= 14;
 
   const tone = expired
@@ -70,18 +73,23 @@ export function AdminSubscriptionBanner({ companyId }: Props = {}) {
       ? "text-[var(--apple-orange)]"
       : "text-[var(--foreground)]";
 
+  const placement = "block w-full min-w-0 rounded-xl border border-[var(--separator)] bg-[var(--grouped-bg)] px-4 py-3 sm:w-auto sm:shrink-0 sm:rounded-lg sm:border-transparent sm:bg-transparent sm:p-0";
   const body = (
-    <div className="text-right">
-      <p className="text-[0.6875rem] font-medium text-[var(--apple-label-secondary)]">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:block sm:text-right">
+      <p className="text-xs font-medium text-[var(--apple-label-secondary)]">
         {expired
           ? t("admin.dashboardSubscriptionLabelExpired")
           : t("admin.dashboardSubscriptionLabel")}
       </p>
-      <p className={`mt-0.5 text-[0.875rem] font-semibold tracking-tight ${tone}`}>
+      <p className={`flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-semibold tabular-nums tracking-tight sm:mt-0.5 sm:justify-end ${tone}`}>
         {endsLabel}
         {days !== null && !expired ? (
-          <span className="ml-1.5 text-[0.75rem] font-medium text-[var(--apple-label-secondary)]">
-            ({t("admin.dashboardSubscriptionDaysLeft").replace("{n}", String(days))})
+          <span className="text-xs font-medium text-[var(--apple-label-secondary)]">
+            {expiresToday
+              ? t("admin.dashboardSubscriptionToday")
+              : days === 1
+                ? t("admin.dashboardSubscriptionOneDayLeft")
+                : t("admin.dashboardSubscriptionDaysLeft").replace("{n}", String(days))}
           </span>
         ) : null}
       </p>
@@ -89,13 +97,13 @@ export function AdminSubscriptionBanner({ companyId }: Props = {}) {
   );
 
   if (companyId) {
-    return <div className="shrink-0">{body}</div>;
+    return <div className={placement}>{body}</div>;
   }
 
   return (
     <Link
       href="/admin/billing"
-      className="shrink-0 rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[var(--apple-blue)]/30"
+      className={`${placement} outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-[var(--apple-blue)]/30`}
       title={t("admin.billingRenewTitle")}
     >
       {body}
