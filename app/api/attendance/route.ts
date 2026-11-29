@@ -23,7 +23,7 @@ import {
 } from "@/lib/companyWorkSchedule";
 import { resolveEmployeeWorkSchedule } from "@/lib/employeeWorkSchedule";
 import { formatInTimeZone } from "date-fns-tz";
-import { getCachedEmployeeFaceCredentials } from "@/lib/faceCredentialCache";
+import { loadEmployeeFaceCredentials } from "@/lib/faceCredentials";
 import { FACE_DESCRIPTOR_LENGTH, parseFaceDescriptor } from "@/lib/faceMatch";
 import { matchFaceHybrid } from "@/lib/faceMatchHybrid";
 import { resolveFaceIdentityPolicy } from "@/lib/faceIdentityPolicy";
@@ -266,7 +266,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const credentials = await getCachedEmployeeFaceCredentials(employee.id);
+    const credentials = await loadEmployeeFaceCredentials(employee.id);
     const match = await matchFaceHybrid({
       credentials,
       probe128: probe,

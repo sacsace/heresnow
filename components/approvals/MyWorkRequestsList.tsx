@@ -62,16 +62,16 @@ export function MyWorkRequestsList({ refreshKey = 0, filters }: Props) {
     void load();
   }, [load, refreshKey]);
 
-  function typeLabel(type: WorkRequestType) {
+  const typeLabel = useCallback((type: WorkRequestType) => {
     return workRequestTypeLabel(type, t);
-  }
+  }, [t]);
 
-  function statusLabel(status: string) {
+  const statusLabel = useCallback((status: string) => {
     if (status === "PENDING") return t("employee.workRequestStatusPending");
     if (status === "APPROVED") return t("employee.workRequestStatusApproved");
     if (status === "REJECTED") return t("employee.workRequestStatusRejected");
     return status;
-  }
+  }, [t]);
 
   function buildDetail(item: WorkRequestRow): WorkRequestDetail {
     const extraDetail =
@@ -112,7 +112,7 @@ export function MyWorkRequestsList({ refreshKey = 0, filters }: Props) {
           filters,
         });
       }),
-    [items, filters, t]
+    [items, filters, typeLabel, statusLabel]
   );
 
   if (loading) {

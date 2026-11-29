@@ -94,25 +94,12 @@ type Tx = Pick<Prisma.TransactionClient, "invoiceNumberSequence" | "paymentOrder
 export async function allocateInvoiceNumber(tx: Tx, paidAt: Date): Promise<string> {
   const fyCode = getIndianFinancialYearCode(paidAt);
 
-  const existing = await tx.invoiceNumberSequence.findUnique({
+  const { lastSerial } = await tx.invoiceNumberSequence.upsert({
     where: { financialYear: fyCode },
+    create: { financialYear: fyCode, lastSerial: 1 },
+    update: { lastSerial: { increment: 1 } },
   });
-
-  let serial: number;
-  if (existing) {
-    const updated = await tx.invoiceNumberSequence.update({
-      where: { financialYear: fyCode },
-      data: { lastSerial: { increment: 1 } },
-    });
-    serial = updated.lastSerial;
-  } else {
-    const created = await tx.invoiceNumberSequence.create({
-      data: { financialYear: fyCode, lastSerial: 1 },
-    });
-    serial = created.lastSerial;
-  }
-
-  return formatStandardInvoiceNumber(fyCode, serial);
+  return formatStandardInvoiceNumber(fyCode, lastSerial);
 }
 
 export async function ensureInvoiceNumber(

@@ -139,27 +139,27 @@ export function AdminApprovalPanel({ kind, filters }: Props) {
     if (r.ok) await load();
   }
 
-  function requestTypeLabel(type: WorkRequestRow["type"]) {
+  const requestTypeLabel = useCallback((type: WorkRequestRow["type"]) => {
     return workRequestTypeLabel(type, t);
-  }
+  }, [t]);
 
-  function exceptionTypeLabel(row: ExceptionRow) {
+  const exceptionTypeLabel = useCallback((row: ExceptionRow) => {
     if (row.attendance.isEarlyLeave) return t("approvals.workRequestTypeEarlyLeave");
     if (row.attendance.isOvertime) return t("approvals.workRequestTypeOvertime");
     return t("admin.exceptionsTypeCheckOut");
-  }
+  }, [t]);
 
-  function statusLabel(status: string) {
+  const statusLabel = useCallback((status: string) => {
     if (status === "PENDING") return t("employee.workRequestStatusPending");
     if (status === "APPROVED") return t("employee.workRequestStatusApproved");
     if (status === "REJECTED") return t("employee.workRequestStatusRejected");
     return status;
-  }
+  }, [t]);
 
-  function formatWhen(iso: string | null | undefined) {
+  const formatWhen = useCallback((iso: string | null | undefined) => {
     if (!iso) return "";
     return new Date(iso).toLocaleString(dateLocale);
-  }
+  }, [dateLocale]);
 
   const rows = useMemo(() => {
     const list: ListRow[] = [];
@@ -283,7 +283,7 @@ export function AdminApprovalPanel({ kind, filters }: Props) {
 
     list.sort((a, b) => b.sortTime - a.sortTime);
     return list;
-  }, [requests, exceptions, t, dateLocale]);
+  }, [requests, exceptions, t, requestTypeLabel, exceptionTypeLabel, statusLabel, formatWhen]);
 
   const filteredRows = useMemo(
     () =>

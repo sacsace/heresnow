@@ -1,11 +1,13 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import { authRateLimitResponse } from "@/lib/authRateLimit";
 import { createFaceLoginToken } from "@/lib/faceLoginToken";
 import { matchFaceLoginUser, parseProbeDescriptor } from "@/lib/faceLoginMatch";
 import { getClientIp } from "@/lib/clientIp";
 import { resolveFaceLoginCompanyId } from "@/lib/resolveFaceLoginCompany";
 import { consumeRateLimit } from "@/lib/slidingWindowRateLimit";
+import { isValidFacePreviewUrl } from "@/lib/facePreviewValidation";
 import { FACE_DESCRIPTOR_LENGTH } from "@/lib/faceMatch";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -15,11 +17,14 @@ const FACE_LOGIN_WINDOW_MS = 60_000;
 
 const bodySchema = z.object({
   companyName: z.string().min(1),
-  /** Single-frame descriptor — same capture pattern as account 「인식 테스트」 */
   descriptor: z.array(z.number().finite()).length(FACE_DESCRIPTOR_LENGTH),
+  previewUrl: z.string().refine(isValidFacePreviewUrl).optional(),
 });
 
 export async function POST(req: Request) {
+  const limited = await authRateLimitResponse(req, "face-login");
+  if (limited) return limited;
+
   const ip = getClientIp(req);
   const rate = consumeRateLimit(
     `face-login:${ip}`,
@@ -62,7 +67,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const result = await matchFaceLoginUser(probe, company.companyId);
+    const result = await matchFaceLoginUser(probe, company.companyId, parsed.data.previewUrl);
     if (!("user" in result)) {
       const status =
         result.reason === "ambiguous"

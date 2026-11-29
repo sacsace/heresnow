@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckInPushBanner } from "@/components/employee/CheckInPushBanner";
-import { FaceCapture } from "@/components/employee/FaceCapture";
+import { FaceVerificationCapture } from "@/components/employee/FaceVerificationCapture";
 import { FaceEnrollmentCapture } from "@/components/employee/FaceEnrollmentCapture";
 import { loadFaceModels } from "@/lib/faceRecognitionClient";
 import { StaticMap } from "@/components/admin/StaticMap";
@@ -879,15 +879,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
 
             {faceRequired ? (
               <div className="mt-4">
-                <FaceCapture
-                  mode="verify"
-                  autoVerify
-                  fastScan
-                  scanWhenFaceVisible
-                  verifyOnClientOnly
-                  highAccuracyScan
-                  profileKind="login"
-                  intent="punch"
+                <FaceVerificationCapture
                   disabled={checkInFaceDisabled}
                   onVerified={(descriptor, ctx) =>
                     submitCheckIn(descriptor, ctx?.previewUrl)
@@ -1066,15 +1058,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
                   >
                     {t("common.cancel")}
                   </button>
-                  <FaceCapture
-                    mode="verify"
-                    autoVerify
-                    fastScan
-                    scanWhenFaceVisible
-                    verifyOnClientOnly
-                    highAccuracyScan
-                    profileKind="login"
-                    intent="punch"
+                  <FaceVerificationCapture
                     disabled={checkOutFaceDisabled}
                     verifyTitle={t("employee.faceVerifyCheckoutTitle")}
                     verifyLead={t("employee.faceVerifyCheckoutLead")}

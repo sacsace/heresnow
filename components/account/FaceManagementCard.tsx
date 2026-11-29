@@ -1,7 +1,7 @@
 "use client";
 
 import { FacePreviewModal } from "@/components/account/FacePreviewModal";
-import { FaceCapture } from "@/components/employee/FaceCapture";
+import { FaceVerificationCapture } from "@/components/employee/FaceVerificationCapture";
 import { FaceEnrollmentCapture } from "@/components/employee/FaceEnrollmentCapture";
 import { useI18n } from "@/components/LanguageProvider";
 import { AppleAlertDialog } from "@/components/ui/AppleAlertDialog";
@@ -255,10 +255,8 @@ export function FaceManagementCard({ className = "" }: Props) {
               />
             ) : testingFace ? (
               <div className="space-y-3">
-                <FaceCapture
-                  mode="verify"
-                  profileKind="login"
-                  verifyOnClientOnly
+                <FaceVerificationCapture
+                  blockRetryUntilFaceAbsent
                   verifyTitle={t("account.faceTestButton")}
                   verifyLead={t("account.faceTestLead")}
                   verifyButton={t("account.faceTestVerifyButton")}

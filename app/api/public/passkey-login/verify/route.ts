@@ -1,6 +1,7 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+import { authRateLimitResponse } from "@/lib/authRateLimit";
 import { createPasskeyLoginToken } from "@/lib/passkeyLoginToken";
 import { PASSKEY_LOGIN_CHALLENGE_COOKIE, cookieBaseOptions } from "@/lib/passkeyCookies";
 import { resolvePasskeyConfig } from "@/lib/passkeyConfig";
@@ -21,6 +22,9 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
+  const limited = await authRateLimitResponse(req, "passkey-login");
+  if (limited) return limited;
+
   const cookieStore = await cookies();
   const expectedChallenge = cookieStore.get(PASSKEY_LOGIN_CHALLENGE_COOKIE)?.value;
   cookieStore.set(PASSKEY_LOGIN_CHALLENGE_COOKIE, "", { ...cookieBaseOptions(), maxAge: 0 });

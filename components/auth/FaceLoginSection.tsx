@@ -1,6 +1,6 @@
 "use client";
 
-import { FaceCapture } from "@/components/employee/FaceCapture";
+import { FaceVerificationCapture } from "@/components/employee/FaceVerificationCapture";
 import { authError, authFieldGroup, authHint, authInput, authLabel } from "@/components/auth/authStyles";
 import { useI18n } from "@/components/LanguageProvider";
 import { staySignedInCredentialValue } from "@/lib/clientPlatform";
@@ -25,7 +25,7 @@ export function FaceLoginSection({
   const { t } = useI18n();
   const signInStartedRef = useRef(false);
   const retryBlockedUntilRef = useRef(0);
-  const LOGIN_TIMEOUT_MS = 12_000;
+  const LOGIN_TIMEOUT_MS = 20_000;
   const FAILED_RETRY_COOLDOWN_MS = 5_000;
   const [companyName, setCompanyName] = useState("");
   const trimmedCompany = companyName.trim();
@@ -47,7 +47,7 @@ export function FaceLoginSection({
   }
 
   const handleVerified = useCallback(
-    async (descriptor: number[]) => {
+    async (descriptor: number[], context?: { previewUrl?: string | null }) => {
       if (signInStartedRef.current || disabled || !trimmedCompany) return false;
       if (Date.now() < retryBlockedUntilRef.current) return false;
 
@@ -60,6 +60,7 @@ export function FaceLoginSection({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               descriptor,
+              ...(context?.previewUrl ? { previewUrl: context.previewUrl } : {}),
               companyName: trimmedCompany,
             }),
           }),
@@ -156,11 +157,9 @@ export function FaceLoginSection({
       </div>
       {error && <p className={authError}>{error}</p>}
       {faceReady ? (
-        <FaceCapture
+        <FaceVerificationCapture
           key={trimmedCompany.toLowerCase()}
-          mode="verify"
-          profileKind="login"
-          verifyOnClientOnly
+          blockRetryUntilFaceAbsent
           disabled={disabled}
           verifyTitle={t("login.faceVerifyTitle")}
           verifyLead={t("login.faceVerifyLead")}

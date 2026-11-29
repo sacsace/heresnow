@@ -18,7 +18,7 @@ export type HybridFaceMatchInput = {
   probe128: number[] | null;
   /** 얼굴 JPEG data URL — InsightFace 서버 임베딩용 */
   faceImageDataUrl?: string | null;
-  /** punch: 출퇴근 1:1 — V1·V2 중 높은 인식률 채택, 최소 60% */
+  /** punch: 로그인·인식 테스트·출퇴근의 공통 1:1 검증 정책 */
   purpose?: "punch" | "default";
 };
 
@@ -30,65 +30,39 @@ export type HybridFaceMatchResult = {
   server?: ServerFaceMatchResult;
 };
 
-/**
- * V1(face-api)과 V2(InsightFace)를 함께 평가해 더 높은 인식률을 채택.
- * 기존 128-d 등록만 있어도 V1으로 동작하고, V2가 있으면 정확도가 올라간다.
- */
+/** Use V2 for V2 enrollments when configured; legacy enrollments use V1. */
 export async function matchFaceHybrid(input: HybridFaceMatchInput): Promise<HybridFaceMatchResult> {
   const punch = input.purpose === "punch";
   const minConf = punch ? resolveFaceIdentityPolicy().punchMinConfidencePercent : 0;
-
+  const noMatch: HybridFaceMatchResult = { matched: false, confidencePercent: 0, path: "none" };
   const galleryV2 = input.credentials
-    .map((c) => parseDescriptorV2(c.descriptorV2))
-    .filter((v): v is number[] => v != null);
+    .map((credential) => parseDescriptorV2(credential.descriptorV2))
+    .filter((descriptor): descriptor is number[] => descriptor != null);
 
-  const v2Threshold = punch ? 0.42 : undefined;
+  if (galleryV2.length > 0 && isFaceEmbedServiceConfigured()) {
+    if (!input.faceImageDataUrl) return noMatch;
+    const embedding = await requestFaceEmbedding(input.faceImageDataUrl);
+    if (!embedding) return noMatch;
 
-  const v1Task = (async (): Promise<HybridFaceMatchResult | null> => {
-    if (!input.probe128) return null;
-    const v1 = punch
-      ? matchFaceCredentialsForPunch(input.credentials, input.probe128)
-      : matchFaceCredentials(input.credentials, input.probe128);
-    return {
-      matched: v1.matched && v1.confidencePercent >= minConf,
-      confidencePercent: v1.confidencePercent,
-      distance: v1.distance,
-      path: "client_v1",
-    };
-  })();
-
-  const v2Task = (async (): Promise<HybridFaceMatchResult | null> => {
-    if (
-      galleryV2.length === 0 ||
-      !input.faceImageDataUrl ||
-      !isFaceEmbedServiceConfigured()
-    ) {
-      return null;
-    }
-    const emb = await requestFaceEmbedding(input.faceImageDataUrl);
-    if (!emb) return null;
-    const server = matchDescriptorV2Gallery(galleryV2, emb.embedding, v2Threshold);
+    const server = matchDescriptorV2Gallery(galleryV2, embedding.embedding, punch ? 0.42 : undefined);
     return {
       matched: server.matched && server.confidencePercent >= minConf,
       confidencePercent: server.confidencePercent,
       path: "server_v2",
       server,
     };
-  })();
+  }
 
-  const [v1, v2] = await Promise.all([v1Task, v2Task]);
-
-  const passed = [v1, v2]
-    .filter((r): r is HybridFaceMatchResult => r != null && r.matched)
-    .sort((a, b) => b.confidencePercent - a.confidencePercent);
-  if (passed[0]) return passed[0];
-
-  const failed = [v1, v2]
-    .filter((r): r is HybridFaceMatchResult => r != null)
-    .sort((a, b) => b.confidencePercent - a.confidencePercent);
-  if (failed[0]) return { ...failed[0], matched: false };
-
-  return { matched: false, confidencePercent: 0, path: "none" };
+  if (!input.probe128) return noMatch;
+  const client = punch
+    ? matchFaceCredentialsForPunch(input.credentials, input.probe128)
+    : matchFaceCredentials(input.credentials, input.probe128);
+  return {
+    matched: client.matched && client.confidencePercent >= minConf,
+    confidencePercent: client.confidencePercent,
+    distance: client.distance,
+    path: "client_v1",
+  };
 }
 
 /** 등록 직후 preview로 V2 임베딩 저장 (실패해도 등록은 유지) */

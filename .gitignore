@@ -36,3 +36,6 @@ prisma/*.db-journal
 
 # typescript
 *.tsbuildinfo
+
+# local Razorpay credential exports
+/*_Razorpay Key (*.csv

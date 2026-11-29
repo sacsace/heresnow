@@ -4,7 +4,8 @@ import {
   identifyEmployeeAmongCandidates,
   type FaceIdentifyFail,
 } from "@/lib/faceIdentityMatch";
-import { matchFaceCredentialsForPunch } from "@/lib/faceCredentials";
+import { matchFaceHybrid } from "@/lib/faceMatchHybrid";
+import { loadEmployeeFaceCredentials, matchFaceCredentialsForPunch } from "@/lib/faceCredentials";
 import { resolveFaceIdentityPolicy } from "@/lib/faceIdentityPolicy";
 import { dedupeFaceProbes } from "@/lib/faceProbeDedupe";
 import { averageFaceDescriptors, parseFaceDescriptor } from "@/lib/faceMatch";
@@ -134,10 +135,11 @@ function verifyLoginEmployee1to1(
   return { ok: true, confidencePercent: verify.confidencePercent };
 }
 
-/** 로그인 1:N — single frame (legacy); still enforces confidence + 1:1 */
+/** Company candidate selection followed by the same 1:1 match used for attendance. */
 export async function matchFaceLoginUser(
   probe: number[],
-  companyId: string
+  companyId: string,
+  faceImageDataUrl?: string | null
 ): Promise<{ user: FaceLoginUser; confidencePercent: number } | FaceLoginPickFailure> {
   const policy = resolveFaceIdentityPolicy();
   const loaded = await loadFaceLoginCandidates(companyId);
@@ -165,21 +167,19 @@ export async function matchFaceLoginUser(
     return { reason: "no_match", bestDistance: result.distance };
   }
 
-  const employee = await prisma.employee.findFirst({
-    where: { id: matched.id, companyId },
-    select: { faceCredentials: { select: { id: true, descriptor: true } } },
+  const credentials = await loadEmployeeFaceCredentials(matched.id);
+  const verify = await matchFaceHybrid({
+    credentials,
+    probe128: probe,
+    faceImageDataUrl,
+    purpose: "punch",
   });
-  if (!employee) {
-    return { reason: "no_match", bestDistance: result.distance };
-  }
-
-  const verify = verifyLoginEmployee1to1(employee.faceCredentials, probe);
-  if (!verify.ok) {
+  if (!verify.matched) {
     return {
       reason: "no_match",
       bestDistance: result.distance,
-      confidencePercent: result.confidencePercent,
-      detail: verify.detail,
+      confidencePercent: verify.confidencePercent,
+      detail: "MATCH_THRESHOLD_FAILED",
     };
   }
 

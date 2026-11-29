@@ -167,13 +167,15 @@ function LeafletMapCanvas({
     const container = mapContainerRef.current;
     if (!container) return;
 
+    const markerByAttendance = markerByAttendanceRef.current;
+    const markerMeta = markerMetaRef.current;
     let cancelled = false;
     let resizeObserver: ResizeObserver | null = null;
     const timeoutIds: number[] = [];
     let map: import("leaflet").Map | null = null;
 
-    markerByAttendanceRef.current.clear();
-    markerMetaRef.current.clear();
+    markerByAttendance.clear();
+    markerMeta.clear();
 
     const safeInvalidateSize = () => {
       if (cancelled) return;
@@ -281,8 +283,8 @@ function LeafletMapCanvas({
         );
         marker.bindPopup(lines.join("<br/>"));
         marker.addTo(group);
-        markerByAttendanceRef.current.set(m.attendanceId, marker);
-        markerMetaRef.current.set(m.attendanceId, { employeeId: m.employeeId, color });
+        markerByAttendance.set(m.attendanceId, marker);
+        markerMeta.set(m.attendanceId, { employeeId: m.employeeId, color });
       });
 
       if (bounds.isValid()) {
@@ -315,8 +317,8 @@ function LeafletMapCanvas({
       resizeObserver?.disconnect();
       mapInstanceRef.current = null;
       leafletRef.current = null;
-      markerByAttendanceRef.current.clear();
-      markerMetaRef.current.clear();
+      markerByAttendance.clear();
+      markerMeta.clear();
       if (map) {
         map.remove();
         map = null;

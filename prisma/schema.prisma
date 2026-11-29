@@ -656,3 +656,11 @@ model IntegrationOutbox {
   @@index([status, createdAt])
   @@index([companyId, provider])
 }
+
+model AuthRateLimit {
+  key       String   @id
+  attempts  Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

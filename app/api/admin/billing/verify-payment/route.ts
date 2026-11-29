@@ -76,52 +76,52 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "결제 서명 검증에 실패했습니다." }, { status: 400 });
   }
 
-  const order = await prisma.paymentOrder.findFirst({
-    where: { id: paymentOrderId, companyId },
-  });
-  if (!order) {
-    return NextResponse.json({ error: "주문을 찾을 수 없습니다." }, { status: 404 });
-  }
-  if (order.status === "PAID") {
-    if (!order.invoiceNumber && order.paidAt) {
-      await prisma.$transaction(async (tx) => {
-        await ensureInvoiceNumber(tx, order.id, order.paidAt!);
-      });
-    }
-    const eInvoice = await issueEInvoiceForPaymentOrder(order.id);
-    return NextResponse.json({ ok: true, alreadyPaid: true, eInvoice });
-  }
-  if (order.razorpayOrderId !== razorpay_order_id) {
-    return NextResponse.json({ error: "주문 ID가 일치하지 않습니다." }, { status: 400 });
-  }
+  const result = await prisma.$transaction(async (tx) => {
+    // Serialize payments for the same company before reading the order or subscription.
+    await tx.$queryRaw`SELECT "id" FROM "Company" WHERE "id" = ${companyId} FOR UPDATE`;
 
-  const company = await prisma.company.findUnique({
-    where: { id: companyId },
-    select: {
-      subscriptionEndsAt: true,
-      seatLimit: true,
-      timezone: true,
-      ...companyBillingSelect,
-    },
-  });
-  if (!company) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-
-  const customerSnapshot = snapshotBillingProfile(getCompanyBillingProfile(company));
-
-  const { subscriptionEndsAt: newSubscriptionEndsAt, seatLimit: newSeatLimit } =
-    computeCompanySubscriptionAfterPayment({
-      subscriptionEndsAt: company.subscriptionEndsAt,
-      seatLimit: company.seatLimit,
-      timezone: company.timezone,
-      employeeCount: order.employeeCount,
-      usageMonths: order.usageMonths ?? 1,
+    const order = await tx.paymentOrder.findFirst({
+      where: { id: paymentOrderId, companyId },
     });
+    if (!order) {
+      return { error: "주문을 찾을 수 없습니다.", status: 404 } as const;
+    }
+    if (order.razorpayOrderId !== razorpay_order_id) {
+      return { error: "주문 ID가 일치하지 않습니다.", status: 400 } as const;
+    }
 
-  const paidAt = new Date();
+    if (order.status === "PAID") {
+      if (!order.invoiceNumber && order.paidAt) {
+        await ensureInvoiceNumber(tx, order.id, order.paidAt);
+      }
+      return { orderId: order.id, alreadyPaid: true } as const;
+    }
 
-  await prisma.$transaction(async (tx) => {
+    const company = await tx.company.findUnique({
+      where: { id: companyId },
+      select: {
+        subscriptionEndsAt: true,
+        seatLimit: true,
+        timezone: true,
+        ...companyBillingSelect,
+      },
+    });
+    if (!company) {
+      return { error: "Not found", status: 404 } as const;
+    }
+
+    const customerSnapshot = snapshotBillingProfile(getCompanyBillingProfile(company));
+
+    const { subscriptionEndsAt: newSubscriptionEndsAt, seatLimit: newSeatLimit } =
+      computeCompanySubscriptionAfterPayment({
+        subscriptionEndsAt: company.subscriptionEndsAt,
+        seatLimit: company.seatLimit,
+        timezone: company.timezone,
+        employeeCount: order.employeeCount,
+        usageMonths: order.usageMonths ?? 1,
+      });
+
+    const paidAt = new Date();
     const invoiceNumber = await allocateInvoiceNumber(tx, paidAt);
 
     await tx.paymentOrder.update({
@@ -143,14 +143,23 @@ export async function POST(req: Request) {
         ...(order.pricingTierId ? { pricingTierId: order.pricingTierId } : {}),
       },
     });
-  });
 
-  const eInvoice = await issueEInvoiceForPaymentOrder(order.id);
+    return { orderId: order.id, subscriptionEndsAt: newSubscriptionEndsAt, seatLimit: newSeatLimit } as const;
+  }, { isolationLevel: "ReadCommitted" });
+
+  if ("error" in result) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
+  }
+
+  const eInvoice = await issueEInvoiceForPaymentOrder(result.orderId);
+  if ("alreadyPaid" in result) {
+    return NextResponse.json({ ok: true, alreadyPaid: true, eInvoice });
+  }
 
   return NextResponse.json({
     ok: true,
-    subscriptionEndsAt: newSubscriptionEndsAt.toISOString(),
-    seatLimit: newSeatLimit,
+    subscriptionEndsAt: result.subscriptionEndsAt.toISOString(),
+    seatLimit: result.seatLimit,
     eInvoice,
   });
 }
