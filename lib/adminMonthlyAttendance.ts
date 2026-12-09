@@ -154,7 +154,10 @@ export function buildRowsForDayKeys(
     if (r.status === "PENDING") cell.pending = true;
   }
 
-  return employees.map((e) => ({
+  const visibleEmployees = employees.filter(
+    (employee) => employee.leftAt == null || byEmpDay.has(employee.id)
+  );
+  return visibleEmployees.map((e) => ({
     id: e.id,
     name: e.name,
     departmentId: e.departmentId ?? null,

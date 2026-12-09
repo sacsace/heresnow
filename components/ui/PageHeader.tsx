@@ -31,14 +31,14 @@ export function PageHeader({ title, subtitle, subtitleWide, meta, actions, size 
   const metaClass = lg ? pageMetaLg : pageMeta;
 
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+    <header className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--surface-outline)] pb-4 sm:gap-4 sm:pb-5">
       <div className="min-w-0 flex-1">
         <h1 className={titleClass}>{title}</h1>
         {subtitle && <p className={subtitleClass}>{subtitle}</p>}
         {meta && <p className={`${metaClass} ${subtitle ? "mt-1.5" : "mt-2"}`}>{meta}</p>}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 pt-0.5">{actions}</div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 pt-0.5">{actions}</div>
       )}
     </header>
   );

@@ -1,8 +1,5 @@
-import type { Role } from "@prisma/client";
 import { consumeFaceLoginToken } from "@/lib/faceLoginToken";
-import { parseStaySignedIn, sessionMaxAgeSec } from "@/lib/sessionDuration";
-import { issueUserSession } from "@/lib/userSessions";
-import { prisma } from "@/lib/prisma";
+import { authorizeTokenUser } from "@/lib/authorizeTokenUser";
 
 export async function authorizeFaceLogin(
   credentials: Partial<Record<"loginToken" | "staySignedIn", unknown>>
@@ -18,30 +15,5 @@ export async function authorizeFaceLogin(
   }
   if (!userId) return null;
 
-  let user;
-  try {
-    user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { employee: { select: { id: true, leftAt: true } } },
-    });
-  } catch (e) {
-    if (process.env.NODE_ENV === "development") {
-      console.error("[auth] DB 연결 실패 — DATABASE_URL 확인", e);
-    }
-    return null;
-  }
-
-  if (!user?.employee?.id || user.employee.leftAt) return null;
-  const staySignedIn = parseStaySignedIn(credentials.staySignedIn);
-  const { sessionNonce } = await issueUserSession(user.id, sessionMaxAgeSec(staySignedIn));
-
-  return {
-    id: user.id,
-    email: user.email,
-    role: user.role as Role,
-    companyId: user.companyId,
-    employeeId: user.employee.id,
-    sessionNonce,
-    staySignedIn,
-  };
+  return authorizeTokenUser(userId, credentials.staySignedIn, true);
 }

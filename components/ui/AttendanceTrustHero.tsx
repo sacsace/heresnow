@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/components/LanguageProvider";
-import { featurePill, trustHero, trustHeroLead, trustHeroTitle } from "@/lib/uiStyles";
+import { trustHero, trustHeroLead, trustHeroTitle } from "@/lib/uiStyles";
 
 type Variant = "employee" | "admin";
 
@@ -11,26 +11,15 @@ export function AttendanceTrustHero({ variant = "employee" }: { variant?: Varian
   const titleKey = variant === "admin" ? "trust.adminTitle" : "trust.employeeTitle";
   const leadKey = variant === "admin" ? "trust.adminLead" : "trust.employeeLead";
 
-  const pills = [
-    { icon: "📍", text: t("trust.pillGps") },
-    { icon: "🛡️", text: t("trust.pillNoTrack") },
-    { icon: "✓", text: t("trust.pillVerified") },
-  ] as const;
+  const details = [t("trust.pillGps"), t("trust.pillNoTrack"), t("trust.pillVerified")];
 
   return (
     <div className={trustHero}>
       <h2 className={trustHeroTitle}>{t(titleKey)}</h2>
       <p className={trustHeroLead}>{t(leadKey)}</p>
-      <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[var(--separator)] pt-3">
-        {pills.map((p) => (
-          <span key={p.text} className={`${featurePill} shrink-0 whitespace-nowrap`}>
-            <span aria-hidden className="text-[0.625rem]">
-              {p.icon}
-            </span>
-            {p.text}
-          </span>
-        ))}
-      </div>
+      <ul className="mt-4 grid gap-2 border-t border-[var(--separator)] pt-3 text-sm text-[var(--apple-label-secondary)] sm:grid-cols-3">
+        {details.map((detail) => <li key={detail}>{detail}</li>)}
+      </ul>
     </div>
   );
 }

@@ -24,10 +24,11 @@ import {
   overtimeRequiresApproval,
 } from "@/lib/overtimePolicy";
 import { subscriptionPunchForbiddenResponse } from "@/lib/requireActiveSubscriptionApi";
+import { getRequestLocale } from "@/lib/i18n/requestLocale";
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  const session = await auth();
+  const [session, locale] = await Promise.all([auth(), getRequestLocale()]);
   const seatDenied = await seatLoginForbiddenResponse(session);
   if (seatDenied) return seatDenied;
   const subscriptionDenied = await subscriptionPunchForbiddenResponse(session?.user?.companyId);
@@ -152,8 +153,8 @@ export async function GET() {
 
   return NextResponse.json({
     ...eligibility,
-    checkInMessage: checkInErrorMessage(eligibility.checkInBlock),
-    checkOutMessage: checkOutErrorMessage(eligibility.checkOutBlock),
+    checkInMessage: checkInErrorMessage(eligibility.checkInBlock, locale),
+    checkOutMessage: checkOutErrorMessage(eligibility.checkOutBlock, locale),
     lastType: lastRecord?.type ?? null,
     lastTimestamp: lastRecord?.timestamp.toISOString() ?? null,
     today: calendarDayInTz(now, tz),

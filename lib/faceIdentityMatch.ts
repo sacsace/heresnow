@@ -5,7 +5,6 @@ import {
   parseFaceDescriptor,
 } from "@/lib/faceMatch";
 import type { FaceIdentityPolicy } from "@/lib/faceIdentityPolicy";
-import { logFaceMatchDebug } from "@/lib/faceMatchDebug";
 
 export type FaceIdentityRejectReason =
   | "INVALID_PROBE"
@@ -201,7 +200,6 @@ export function identifyEmployeeAmongCandidates(
       reason: "TEMPLATE_CONSISTENCY_FAILED",
       debug,
     };
-    logFaceMatchDebug(context?.purpose ?? "generic", fail);
     return fail;
   }
 
@@ -220,7 +218,6 @@ export function identifyEmployeeAmongCandidates(
       reason: "MATCH_THRESHOLD_FAILED",
       debug,
     };
-    logFaceMatchDebug(context?.purpose ?? "generic", fail);
     return fail;
   }
 
@@ -239,7 +236,6 @@ export function identifyEmployeeAmongCandidates(
         reason: "IDENTITY_MARGIN_FAILED",
         debug,
       };
-      logFaceMatchDebug(context?.purpose ?? "generic", fail);
       return fail;
     }
   }
@@ -256,7 +252,6 @@ export function identifyEmployeeAmongCandidates(
       reason: "LOW_CONFIDENCE",
       debug,
     };
-    logFaceMatchDebug(context?.purpose ?? "generic", fail);
     return fail;
   }
 
@@ -268,7 +263,6 @@ export function identifyEmployeeAmongCandidates(
     templateMatchCount: best.templateAnalysis.matchCount,
     debug,
   };
-  logFaceMatchDebug(context?.purpose ?? "generic", pass);
   return pass;
 }
 
@@ -331,7 +325,6 @@ export function verifyEmployeeTemplates(
         : "TEMPLATE_CONSISTENCY_FAILED",
   };
 
-  logFaceMatchDebug("verify1", matched ? { status: "PASS", ...result } : { status: "UNKNOWN", ...result });
   return result;
 }
 

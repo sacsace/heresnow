@@ -221,7 +221,7 @@ export async function GET(req: Request) {
     effectiveDepartmentId: scope.emptyBecauseNoDepartment ? null : scope.effectiveDepartmentId,
     canSelectDepartment: scope.canSelectDepartment,
     summary: {
-      employeeCount: employeeInputs.length,
+      employeeCount: rows.length,
       completeDays,
       partialDays,
       pendingDays,

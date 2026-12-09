@@ -27,16 +27,6 @@ type I18nContextValue = {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-function detectBrowserLocale(): Locale {
-  if (typeof navigator === "undefined") return DEFAULT_LOCALE;
-  const candidates = [...(navigator.languages ?? []), navigator.language];
-  for (const candidate of candidates) {
-    const normalized = normalizeLocale(candidate);
-    if (normalized) return normalized;
-  }
-  return DEFAULT_LOCALE;
-}
-
 function readStoredLocale(initialLocale: Locale): Locale {
   if (typeof window === "undefined") return initialLocale;
   try {
@@ -46,7 +36,7 @@ function readStoredLocale(initialLocale: Locale): Locale {
   } catch {
     /* ignore */
   }
-  return detectBrowserLocale();
+  return initialLocale;
 }
 
 export function LanguageProvider({
@@ -60,7 +50,11 @@ export function LanguageProvider({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setLocaleState(readStoredLocale(initialLocale));
+    const storedLocale = readStoredLocale(initialLocale);
+    if (storedLocale !== initialLocale) {
+      document.cookie = STORAGE_KEY + "=" + storedLocale + "; path=/; max-age=31536000; SameSite=Lax";
+    }
+    setLocaleState(storedLocale);
     setMounted(true);
   }, [initialLocale]);
 
@@ -68,11 +62,10 @@ export function LanguageProvider({
     setLocaleState(l);
     try {
       localStorage.setItem(STORAGE_KEY, l);
-      document.documentElement.lang = l === "ko" ? "ko" : "en";
-      document.cookie = `${STORAGE_KEY}=${l}; path=/; max-age=31536000; SameSite=Lax`;
     } catch {
-      /* ignore */
+      /* Storage can be unavailable even when cookies work. */
     }
+    document.cookie = STORAGE_KEY + "=" + l + "; path=/; max-age=31536000; SameSite=Lax";
   }, []);
 
   useEffect(() => {

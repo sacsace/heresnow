@@ -129,7 +129,7 @@ export async function POST(req: Request) {
   try {
     json = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: en ? "Invalid request." : "요청 형식이 올바르지 않습니다." }, { status: 400 });
   }
 
   const parsed = bodySchema.safeParse(json);
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
     },
   });
   if (!employee) {
-    return NextResponse.json({ error: "직원 정보가 올바르지 않습니다." }, { status: 403 });
+    return NextResponse.json({ error: en ? "Employee information is invalid." : "직원 정보가 올바르지 않습니다." }, { status: 403 });
   }
 
   await applyPendingAutoCheckOutForEmployee({
@@ -229,7 +229,7 @@ export async function POST(req: Request) {
   ]);
 
   if (!company) {
-    return NextResponse.json({ error: "회사 정보를 찾을 수 없습니다." }, { status: 400 });
+    return NextResponse.json({ error: en ? "Company information was not found." : "회사 정보를 찾을 수 없습니다." }, { status: 400 });
   }
 
   const tz = company.timezone?.trim() || DEFAULT_COMPANY_TIMEZONE;
@@ -251,8 +251,8 @@ export async function POST(req: Request) {
         {
           error:
             type === "CHECK_IN"
-              ? "출근 전 안면 등록이 필요합니다."
-              : "퇴근 전 안면 등록이 필요합니다.",
+              ? (en ? "Register your face before checking in." : "출근 전 안면 등록이 필요합니다.")
+              : (en ? "Register your face before checking out." : "퇴근 전 안면 등록이 필요합니다."),
         },
         { status: 400 }
       );
@@ -262,7 +262,7 @@ export async function POST(req: Request) {
       typeof faceImage === "string" && isValidFacePreviewUrl(faceImage) ? faceImage : null;
     if (!probe && !faceImageUrl) {
       return NextResponse.json(
-        { error: "안면 인식 정보가 없습니다. 다시 인식해 주세요." },
+        { error: en ? "Face capture is missing. Please try again." : "안면 인식 정보가 없습니다. 다시 인식해 주세요." },
         { status: 400 }
       );
     }
@@ -278,7 +278,11 @@ export async function POST(req: Request) {
       const minPct = resolveFaceIdentityPolicy().punchMinConfidencePercent;
       const lowConfidence = Number.isFinite(pct) && pct > 0 && pct < minPct;
       const body: Record<string, unknown> = {
-        error: lowConfidence
+        error: en
+          ? lowConfidence
+            ? "Face match score: " + pct + "%. At least " + minPct + "% is required. Face the camera in good light and try again."
+            : "Your face does not match your enrollment. Please try again."
+          : lowConfidence
           ? type === "CHECK_IN"
             ? `얼굴 일치율이 ${pct}%입니다. ${minPct}% 이상이어야 출근할 수 있습니다. 밝은 곳에서 정면을 맞춰 주세요.`
             : `얼굴 일치율이 ${pct}%입니다. ${minPct}% 이상이어야 퇴근할 수 있습니다. 밝은 곳에서 정면을 맞춰 주세요.`

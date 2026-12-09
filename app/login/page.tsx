@@ -9,7 +9,6 @@ import {
   authBannerSuccess,
   authBannerWarning,
   authButtonPrimary,
-  authCardLogin,
   authCopyright,
   authError,
   authFieldGroup,
@@ -315,11 +314,10 @@ function LoginForm() {
     prefetchFaceRecognition(true);
   }
 
-  const shellWidth = mode === "face" ? "sm:!max-w-[28rem]" : "sm:!max-w-[27rem]";
 
   return (
     <AuthShell
-      className={shellWidth}
+      className="!max-w-[28rem] md:!max-w-[58rem]"
       footer={
         <>
           <LegalFooterLinks className="mx-auto mb-2 max-w-full" />
@@ -327,11 +325,14 @@ function LoginForm() {
         </>
       }
     >
-      <div className={authCardLogin}>
-        <div className="mb-4 flex justify-center sm:mb-5">
-          <AppLogo variant="auth" title={t("login.title")} />
+      <div className="grid w-full min-w-0 overflow-hidden rounded-xl border border-[var(--surface-outline)] bg-[var(--grouped-bg)] shadow-[var(--shadow-float)] md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex min-w-0 flex-col justify-between gap-5 border-b border-[var(--surface-outline)] bg-[var(--warm-highlight)] px-5 py-5 md:border-b-0 md:border-r md:px-8 md:py-9">
+          <div className="flex justify-start">
+            <AppLogo variant="auth" title={t("login.title")} />
+          </div>
+          <p className={authSubtitleLogin + " !mx-0 !mt-0 max-w-[22ch] !text-left !text-sm md:!text-lg md:!leading-snug"}>{t("login.subtitle")}</p>
         </div>
-        <p className={authSubtitleLogin}>{t("login.subtitle")}</p>
+        <div className="min-w-0 px-5 pb-6 pt-2 md:px-9 md:py-8">
         {registered && <p className={`${authBannerSuccess} mt-4`}>{t("login.registered")}</p>}
         {sessionInvalid && <p className={authBannerWarning}>{t("login.sessionInvalid")}</p>}
         {seatLimitError && <p className={authBannerWarning}>{t("login.errorSeatLimit")}</p>}
@@ -354,7 +355,7 @@ function LoginForm() {
                 aria-selected={selected}
                 aria-controls="login-method-panel"
                 tabIndex={selected ? 0 : -1}
-                className={`min-h-11 flex-1 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--apple-blue)] sm:text-[0.9375rem] ${
+                className={`min-h-11 flex-1 rounded-lg px-2 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--apple-blue)] active:bg-[var(--fill-secondary-hover)] sm:text-[0.9375rem] ${
                   selected
                     ? "bg-[var(--grouped-bg)] text-[var(--foreground)] shadow-sm ring-1 ring-black/5"
                     : "text-[var(--apple-label-secondary)] hover:text-[var(--foreground)]"
@@ -446,6 +447,7 @@ function LoginForm() {
             {t("login.signupLink")}
           </Link>
         </p>
+        </div>
       </div>
       <AppleConfirmDialog
         open={enrollDialogOpen}

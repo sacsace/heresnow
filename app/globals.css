@@ -1,8 +1,10 @@
+/* Hallmark · v2.0.0 · scope: app · genre: modern-minimal · theme: HeresNow warm neutrals · shape: app screen · signature: attendance ledger */
+/* Critique: strengthen the title and ledger hierarchy; reserve contrast for actions and state. */
 /* Google Places Autocomplete 드롭다운 — 모달·카드 위에 표시 */
 .pac-container {
   z-index: 10050 !important;
   border-radius: 0.75rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-float);
   font-family: inherit;
 }
 
@@ -46,7 +48,28 @@
    * calc(100% - Nrem) 방식은 창을 줄일 때 본문만 좁아져 헤더·카드와 어긋나고
    * 오른쪽 빈 공간이 커 보였다.
    */
-  --app-content-max: 86.4rem;
+  --app-content-max: 80rem;
+  --surface-outline: #cec8c1;
+  --surface-header: #f5f0ea;
+  --focus-ring: #694b42;
+  --shadow-float: 0 12px 40px rgba(49, 50, 55, 0.12);
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 html {

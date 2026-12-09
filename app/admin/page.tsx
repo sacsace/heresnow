@@ -13,7 +13,7 @@ export default function AdminHomePage() {
   const stats = useAdminTodayStats();
   return (
     <div className={pageStack}>
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex flex-col gap-3 border-b border-[var(--surface-outline)] pb-4 sm:flex-row sm:items-end sm:justify-between sm:pb-5">
         <div className="min-w-0">
           <h1 className={pageTitle}>{t("admin.homeTitle")}</h1>
           <p className={pageSubtitle}>{t("admin.homeLead")}</p>

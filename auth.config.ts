@@ -40,11 +40,6 @@ export const authConfig = {
         console.warn("[auth]", code);
       }
     },
-    debug(message, metadata) {
-      if (process.env.NODE_ENV === "development") {
-        console.debug("[auth]", message, metadata ?? "");
-      }
-    },
   },
   callbacks: {
     async signIn({ user, account }) {

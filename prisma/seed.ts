@@ -218,10 +218,7 @@ async function main() {
     data: { companyId: globex.id, userId: newHireUser.id, name: "신규(동의대기)" },
   });
 
-  console.log(
-    "Seed OK. 슈퍼(요금 수정): root / admin123 · ACME 관리자: admin@acme.local / admin123 · 직원 demo1234"
-  );
-  console.log("동의 미완료 테스트: newhire@globex.local / demo1234");
+  console.log("Development seed complete.");
 }
 
 main()

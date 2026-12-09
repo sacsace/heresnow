@@ -33,13 +33,13 @@ export const navBar =
   "sticky top-0 z-40 border-b border-[var(--separator)] bg-[var(--bar-bg)] backdrop-blur-xl supports-[backdrop-filter]:bg-[var(--bar-bg)]";
 
 export const navBarInner =
-  "mx-auto flex max-w-[86.4rem] min-w-0 flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:gap-6 sm:px-8 sm:py-4 lg:px-10";
+  "mx-auto flex max-w-[var(--app-content-max)] min-w-0 flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:gap-6 sm:px-8 sm:py-4 lg:px-10";
 
 export const navBarInnerSuper =
   "app-content-width flex min-w-0 flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:gap-6 sm:px-8 sm:py-4 lg:px-10";
 
 export const navBarInnerEmployee =
-  "mx-auto flex max-w-[86.4rem] min-w-0 flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-4 lg:px-10";
+  "mx-auto flex max-w-[var(--app-content-max)] min-w-0 flex-nowrap items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-4 lg:px-10";
 
 /** Segmented nav track (admin header) */
 export const navSegmentedWrap =
@@ -75,7 +75,7 @@ export const navLink =
   `${navLinkBase} font-medium text-[var(--apple-label-secondary)] hover:bg-[var(--fill-secondary)] hover:text-[var(--foreground)]`;
 
 export const navLinkActive =
-  `${navLinkBase} border border-[var(--separator)] bg-white font-semibold text-[var(--foreground)]`;
+  `${navLinkBase} border border-[var(--surface-outline)] bg-[var(--warm-highlight)] font-semibold text-[var(--foreground)]`;
 
 /** Super nav — equal-width items on wider screens */
 export const navLinkEqual = "flex-1 basis-0 sm:flex-none";
@@ -100,21 +100,21 @@ export const headerUserRole =
 
 /** Large navigation title (macOS Settings–style) */
 export const pageTitle =
-  "text-[1.25rem] font-semibold leading-tight tracking-tight text-[var(--foreground)] sm:text-[1.375rem]";
+  "min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight text-[var(--foreground)] sm:text-3xl";
 export const pageSubtitle =
-  "mt-1.5 max-w-3xl text-[0.8125rem] leading-snug text-[var(--apple-label-secondary)] sm:text-[0.875rem]";
+  "mt-2 max-w-3xl text-sm leading-relaxed text-[var(--apple-label-secondary)]";
 export const pageSubtitleFull =
   "mt-1.5 w-full text-[0.8125rem] leading-snug text-[var(--apple-label-secondary)] sm:text-[0.875rem]";
 
 /** Section label above grouped content */
 export const sectionLabel =
-  "mb-3 px-1 text-[0.8125rem] font-semibold uppercase tracking-[0.04em] text-[var(--apple-label-secondary)] sm:text-[0.875rem]";
+  "mb-3 px-1 text-[0.8125rem] font-semibold text-[var(--apple-label-secondary)] sm:text-[0.875rem]";
 export const sectionLabelCompact =
   "mb-2 px-1 text-[0.75rem] font-semibold tracking-[0.01em] text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";
 
 /** Grouped inset list container (Settings-style) */
 export const groupedCard =
-  "overflow-hidden rounded-2xl border border-[var(--separator)] bg-[var(--grouped-bg)]";
+  "overflow-hidden rounded-xl border border-[var(--surface-outline)] bg-[var(--grouped-bg)]";
 
 export const groupedRow = "px-5 py-3.5 text-[0.9375rem] leading-snug text-[var(--foreground)] sm:px-6 sm:py-4";
 
@@ -125,7 +125,7 @@ export const groupedRowInsetDivider =
 
 /** Standalone content card with optional header/footer dividers */
 export const card = groupedCard;
-export const cardHeader = "border-b border-[var(--separator)] px-5 py-4 sm:px-6";
+export const cardHeader = "border-b border-[var(--separator)] bg-[var(--surface-header)] px-4 py-4 sm:px-6";
 export const cardBody = "px-5 py-5 sm:px-6 sm:py-6";
 export const cardBodyCompact = "px-3.5 py-3 sm:px-4 sm:py-3.5";
 export const cardFooter = "border-t border-[var(--separator)] px-5 py-4 sm:px-6";
@@ -173,7 +173,7 @@ export const btnPrimary =
 export const btnPrimaryFull = `w-full ${btnPrimary} py-2.5`;
 
 export const btnSecondary =
-  "inline-flex min-h-[2.25rem] touch-manipulation items-center justify-center rounded-[0.625rem] border border-[var(--separator)] bg-white px-5 py-2.5 text-[0.9375rem] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--fill-tertiary)] active:opacity-80 disabled:opacity-40";
+  "inline-flex min-h-[2.25rem] touch-manipulation items-center justify-center rounded-[0.625rem] border border-[var(--surface-outline)] bg-[var(--grouped-bg)] px-5 py-2.5 text-[0.9375rem] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--fill-tertiary)] active:opacity-80 disabled:opacity-40";
 
 /** 계정 등 — 나란히 배치 시 동일 너비 */
 export const btnActionRow =
@@ -281,7 +281,7 @@ export const chipBtn = (active: boolean) =>
   `min-w-[2.5rem] touch-manipulation rounded-xl px-3.5 py-2 text-[0.9375rem] font-semibold transition-colors disabled:opacity-40 ${
     active
       ? "bg-[var(--apple-blue)] text-white"
-      : "border border-[var(--separator)] bg-white text-[var(--apple-label-secondary)] hover:bg-[var(--fill-secondary)] hover:text-[var(--foreground)]"
+      : "border border-[var(--surface-outline)] bg-[var(--grouped-bg)] text-[var(--apple-label-secondary)] hover:bg-[var(--fill-secondary)] hover:text-[var(--foreground)]"
   }`;
 
 /** Map / media surface */
@@ -326,11 +326,11 @@ export const authLangSegmentedBtn = (active: boolean) =>
 export const tableWrap = `${groupedCard} overflow-x-auto`;
 export const table = "min-w-full text-left text-[0.9375rem] sm:text-[1rem]";
 export const tableHead =
-  "border-b border-[var(--separator)] bg-[var(--fill-tertiary)] text-[0.6875rem] font-semibold tracking-[0.04em] text-[var(--apple-label-secondary)] sm:text-[0.75rem]";
+  "border-b border-[var(--surface-outline)] bg-[var(--surface-header)] text-xs font-semibold text-[var(--apple-label-secondary)] sm:text-[0.75rem]";
 export const th = "px-5 py-2.5 whitespace-nowrap sm:px-6";
 export const td = "px-5 py-3 align-middle text-[var(--foreground)] sm:px-6";
 export const trDivider = "border-t border-[var(--separator)]";
-export const tableRow = `${trDivider} transition-colors hover:bg-[var(--fill-tertiary)]/35`;
+export const tableRow = `${trDivider} transition-colors hover:bg-[var(--fill-tertiary)] focus-within:bg-[var(--fill-tertiary)]`;
 
 /** Editable pricing tier table */
 export const tablePricing = `${table} table-fixed w-full max-w-[52rem]`;
@@ -420,7 +420,7 @@ export const tableLg = "min-w-full text-left text-[0.9375rem] sm:text-[1rem]";
  * 헤더는 구분선 하나만으로 본문과 분리, 톤 다운된 라벨 색.
  */
 export const tableHeadLg =
-  "border-b border-[var(--separator)] text-[0.75rem] font-medium tracking-[0.005em] text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";
+  "border-b border-[var(--surface-outline)] bg-[var(--surface-header)] text-xs font-semibold text-[var(--apple-label-secondary)] sm:text-[0.8125rem]";
 export const thLg =
   "px-5 py-3 whitespace-nowrap font-medium text-[var(--apple-label-secondary)] sm:px-6";
 /** 행 높이: 56→44pt (Apple Settings.app 행 높이 가이드). py-3에 align-middle. */
@@ -457,26 +457,22 @@ export const linkBack =
   "inline-flex min-h-[2.25rem] items-center text-[0.8125rem] font-semibold text-[var(--apple-blue)] hover:text-[var(--accent-hover)]";
 
 /** Keka-style metric tiles */
-export const statGrid = "grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4";
+export const statGrid = "grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--surface-outline)] bg-[var(--surface-outline)] sm:grid-cols-4";
 
 export const statCard =
-  "rounded-2xl bg-[var(--grouped-bg)] px-5 py-4 shadow-sm ring-1 ring-black/[0.04] sm:px-6 sm:py-5";
+  "min-w-0 bg-[var(--grouped-bg)] px-4 py-4 sm:px-6 sm:py-5";
 
 export const statCardCompact =
   "min-w-0 rounded-xl bg-[var(--grouped-bg)] px-3 py-2.5 shadow-sm ring-1 ring-black/[0.04] sm:px-3.5 sm:py-3";
 
 export const statValue =
-  "text-[1.375rem] font-semibold tabular-nums tracking-tight text-[var(--foreground)] sm:text-[1.5rem]";
+  "text-2xl font-semibold tabular-nums tracking-tight text-[var(--foreground)] sm:text-3xl";
 
 export const statLabel =
   "mt-1 text-[0.8125rem] font-medium text-[var(--apple-label-secondary)] sm:text-[0.875rem]";
 
-/** Feature highlight pill (trust / product) */
-export const featurePill =
-  "inline-flex items-center gap-1 rounded-full bg-[var(--fill-secondary)] px-2.5 py-1 text-[0.6875rem] font-medium text-[var(--apple-label-secondary)] sm:text-[0.75rem]";
-
 export const trustHero =
-  "rounded-xl bg-[var(--warm-highlight)] px-4 py-3.5 ring-1 ring-black/[0.04] sm:px-4 sm:py-4";
+  "rounded-xl border border-[var(--surface-outline)] bg-[var(--warm-highlight)] px-4 py-4 sm:px-6";
 
 export const trustHeroTitle =
   "text-[0.875rem] font-semibold leading-snug tracking-tight text-[var(--foreground)]";

@@ -105,8 +105,13 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
   const [faceEnrolled, setFaceEnrolled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [mapBusy, setMapBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const setPunchError = useCallback((text: string) => setFeedback({ kind: "error", text }), []);
+  const [feedback, setFeedback] = useState<
+    | { kind: "punch"; data: Record<string, unknown> }
+    | { kind: "success"; key: string }
+    | { kind: "error"; text: string; locale: typeof locale }
+    | null
+  >(null);
+  const setPunchError = useCallback((text: string) => setFeedback({ kind: "error", text, locale }), [locale]);
   const [previewCoords, setPreviewCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [records, setRecords] = useState<RecordRow[]>([]);
   const [companyTimezone, setCompanyTimezone] = useState(DEFAULT_COMPANY_TIMEZONE);
@@ -473,11 +478,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
       return {
         ok: false,
         message:
-          typeof err === "string"
-            ? err
-            : err != null
-              ? JSON.stringify(err)
-              : t("employee.saveFail"),
+          typeof err === "string" ? err : t("employee.saveFail"),
       };
     }
 
@@ -490,8 +491,8 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
     if (code === "OVERTIME_PENDING") return t("employee.overtimePending");
     if (code === "RECHECK_IN_PENDING") return t("employee.reCheckInPending");
     if (code === "OUTSIDE_GEOFENCE") return t("employee.outsideGeofenceRecorded");
-    if (code === "LATE_CHECK_OUT" && typeof data.message === "string") {
-      return data.message;
+    if (code === "LATE_CHECK_OUT") {
+      return formatLateCheckOutMessage(data.lateCheckOutRecordedAt, data.lateCheckOutTimeBasis) ?? t("employee.punchOk");
     }
     return t("employee.punchOk");
   }
@@ -548,7 +549,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
         return false;
       }
       const j = result.data;
-      setFeedback({ kind: "success", text: punchSuccessMessage(j) });
+      setFeedback({ kind: "punch", data: j });
       setMemo("");
       setBusinessTripLocation("");
       setBusinessTripReason("");
@@ -618,7 +619,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
         return false;
       }
       const j = result.data;
-      setFeedback({ kind: "success", text: punchSuccessMessage(j) });
+      setFeedback({ kind: "punch", data: j });
       setMemo("");
       setEarlyLeaveReason("");
       setOvertimeReason("");
@@ -679,30 +680,19 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
       !punchStatus?.lateCheckOutPastWindow &&
       !overtimeReason.trim());
 
-  const lateCheckOutRecordedPreview = useMemo(() => {
-    if (!punchStatus?.lateCheckOutRecordedAt) return null;
-    const time = formatTimeInCompanyTz(
-      punchStatus.lateCheckOutRecordedAt,
-      companyTimezone,
-      dateLocale
-    );
-    const basis =
-      punchStatus.lateCheckOutTimeBasis === "MAX_WORK_HOURS"
-        ? t("employee.lateCheckOutBasisMaxWork")
-        : punchStatus.lateCheckOutTimeBasis === "END_OF_DAY"
-          ? t("employee.lateCheckOutBasisEndOfDay")
-          : "";
-    if (!basis) return null;
+  function formatLateCheckOutMessage(timestamp: unknown, basis: unknown): string | null {
+    if (typeof timestamp !== "string" || (basis !== "MAX_WORK_HOURS" && basis !== "END_OF_DAY")) return null;
+    const time = formatTimeInCompanyTz(timestamp, companyTimezone, dateLocale);
+    const basisText = t(basis === "MAX_WORK_HOURS" ? "employee.lateCheckOutBasisMaxWork" : "employee.lateCheckOutBasisEndOfDay");
     return t("employee.lateCheckOutRecordedPreview")
       .replace("{time}", time)
-      .replace("{basis}", basis);
-  }, [
+      .replace("{basis}", basisText);
+  }
+
+  const lateCheckOutRecordedPreview = formatLateCheckOutMessage(
     punchStatus?.lateCheckOutRecordedAt,
-    punchStatus?.lateCheckOutTimeBasis,
-    companyTimezone,
-    dateLocale,
-    t,
-  ]);
+    punchStatus?.lateCheckOutTimeBasis
+  );
 
   const memoSection =
     checkInMode === "normal" ? (
@@ -752,9 +742,9 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
     <div role="status" aria-atomic="true">
       {busy ? (
         <p className={`mt-3 ${bannerInfo}`}>{t("common.processing")}</p>
-      ) : feedback ? (
-        <p className={`mt-3 break-words ${feedback.kind === "success" ? bannerSuccess : errorText}`}>
-          {feedback.text}
+      ) : feedback && (feedback.kind !== "error" || feedback.locale === locale) ? (
+        <p className={`mt-3 break-words ${feedback.kind === "error" ? errorText : bannerSuccess}`}>
+          {feedback.kind === "punch" ? punchSuccessMessage(feedback.data) : feedback.kind === "success" ? t(feedback.key) : feedback.text}
         </p>
       ) : null}
     </div>
@@ -785,9 +775,8 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
         {!punchStatusLoading &&
           punchStatus?.isCheckedIn &&
           !canCheckOut &&
-          punchStatus?.checkOutBlock === "MIN_INTERVAL" &&
-          punchStatus?.checkOutMessage && (
-            <p className={`${bannerWarning} mt-4`}>{punchStatus.checkOutMessage}</p>
+          punchStatus?.checkOutBlock === "MIN_INTERVAL" && (
+            <p className={`${bannerWarning} mt-4`}>{t("employee.checkOutCooldown")}</p>
           )}
 
         {!punchStatusLoading && !canCheckIn && checkInNotice && !punchStatus?.isCheckedIn && (
@@ -811,7 +800,7 @@ export function PunchCard({ variant = "full", showRecentRecords }: PunchCardProp
               }
               onEnrolled={() => {
                 setFaceEnrolled(true);
-                setFeedback({ kind: "success", text: t("employee.faceEnrollOk") });
+                setFeedback({ kind: "success", key: "employee.faceEnrollOk" });
               }}
               onError={setPunchError}
             />

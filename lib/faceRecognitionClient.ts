@@ -122,8 +122,8 @@ async function initTfBackend(
       await tf.ready();
       activeBackend = "webgl";
       return;
-    } catch (e) {
-      console.warn("[face] WebGL backend unavailable, will try WASM", e);
+    } catch {
+      // Continue with WASM.
     }
   }
 
@@ -134,8 +134,8 @@ async function initTfBackend(
     await tf.ready();
     activeBackend = "wasm";
     return;
-  } catch (e) {
-    console.warn("[face] WASM backend unavailable, will try CPU", e);
+  } catch {
+    // Continue with CPU.
   }
 
   await tf.setBackend("cpu");
@@ -184,9 +184,6 @@ export async function loadFaceModels(): Promise<void> {
 
     modelsReady = true;
     void warmupFaceInference(faceApiMod).catch(() => {});
-    console.info(
-      `[face] ready backend=${activeBackend} detector=ssd+tiny score=${profile.detectorScoreThreshold}`
-    );
   });
 
   return loadPromise;
