@@ -21,7 +21,6 @@ import {
   hintBox,
   input,
   inputCompact,
-  inputNumberCell,
   label,
   link,
   pageStackDetail,
@@ -421,7 +420,7 @@ export default function SuperPage() {
           </div>
         ) : (
           <div className={tableWrap}>
-            <div className="flex items-start justify-between px-5 pt-2 sm:px-6">
+            <div className="flex flex-wrap items-start justify-between gap-2 px-5 pt-2 sm:px-6">
               <p className={`${label} !mt-0`}>{t("super.searchCompanies")}</p>
               <p className="text-right text-[0.75rem] text-[var(--apple-red)]">
                 {t("super.companyAutosave")}
@@ -455,20 +454,20 @@ export default function SuperPage() {
                 </div>
               </div>
             </div>
-            <table className={table}>
-              <thead className={tableHead}>
+            <table className="block w-full lg:table lg:table-fixed [&_td]:min-w-0 lg:[&_td]:px-2 lg:[&_th]:px-2 lg:[&_th]:whitespace-normal">
+              <thead className={tableHead + " sr-only lg:not-sr-only lg:table-header-group"}>
                 <tr>
-                  <th className={`${th} w-[4.5rem] text-center`}>#</th>
+                  <th className={`${th} w-12 text-center`}>#</th>
                   <th className={`${th} text-center`}>{t("super.thName")}</th>
-                  <th className={`${th} w-[7rem] min-w-[7rem] text-center`}>{t("super.thSeatCap")}</th>
-                  <th className={`${th} w-[10.5rem] text-center`}>{t("super.thSubscriptionEnd")}</th>
-                  <th className={`${th} w-[15rem] min-w-[15rem] whitespace-nowrap text-center`}>{t("super.thDiscount")}</th>
-                  <th className={`${th} text-center`}>{t("super.thActions")}</th>
+                  <th className={`${th} w-[6.5rem] text-center`}>{t("super.thSeatCap")}</th>
+                  <th className={`${th} w-[9.5rem] text-center`}>{t("super.thSubscriptionEnd")}</th>
+                  <th className={`${th} w-[12rem] text-center`}>{t("super.thDiscount")}</th>
+                  <th className={`${th} text-center`} style={{ width: "7rem" }}>{t("super.thActions")}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block lg:table-row-group">
                 {filteredCompanies.length === 0 ? (
-                  <tr className={tableRow}>
+                  <tr className={tableRow + " block lg:table-row"}>
                     <td className={`${td} py-6 text-center text-[var(--apple-label-tertiary)]`} colSpan={6}>
                       {t("super.searchNoResults")}
                     </td>
@@ -477,16 +476,16 @@ export default function SuperPage() {
                   filteredCompanies.map((c, idx) => (
                     <tr
                       key={c.id}
-                      className={tableRow}
+                      className={tableRow + " grid min-w-0 gap-y-3 p-4 sm:grid-cols-2 sm:gap-x-4 lg:table-row lg:p-0 [&>td]:px-0 [&>td]:py-0 lg:[&>td]:px-2 lg:[&>td]:py-3"}
                       onMouseLeave={() => {
                         void autoSaveCompanyIfNeeded(c);
                       }}
                     >
-                      <td className={`${td} w-[4.5rem] text-[var(--apple-label-secondary)] tabular-nums`}>
+                      <td className={`${td} hidden text-center text-[var(--apple-label-secondary)] tabular-nums lg:table-cell`}>
                         {idx + 1}
                       </td>
-                      <td className={td}>
-                        <div className="flex min-w-[12rem] max-w-md items-center gap-2">
+                      <td className={td + " sm:col-span-2"}>
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {editingNameId === c.id ? (
                             <>
                               <input
@@ -542,7 +541,7 @@ export default function SuperPage() {
                             <>
                               <Link
                                 href={`/super/companies/${c.id}`}
-                                className={`${link} truncate text-[0.875rem] font-semibold sm:text-[0.9375rem]`}
+                                className={`${link} min-w-0 break-words text-[0.875rem] font-semibold sm:text-[0.9375rem]`}
                                 title={c.name}
                               >
                                 {c.name}
@@ -557,7 +556,7 @@ export default function SuperPage() {
                                 ✏️
                               </button>
                               <span
-                                className={`${caption} hidden shrink-0 whitespace-nowrap lg:inline`}
+                                className={`${caption} shrink-0 whitespace-nowrap`}
                               >
                                 {c._count.users}/{c._count.employees}/{c._count.attendanceRecords}
                               </span>
@@ -565,13 +564,14 @@ export default function SuperPage() {
                           )}
                         </div>
                       </td>
-                      <td className={`${td} w-[7rem] min-w-[7rem]`}>
+                      <td className={`${td} w-[6.5rem]`}>
+                        <p className="mb-1 text-xs lg:hidden">{t("super.thSeatCap")}</p>
                         <input
                           id={`seat-${c.id}`}
                           type="number"
                           min={1}
                           aria-label={t("super.thSeatCap")}
-                          className={inputNumberCell}
+                          className={inputCompact + " w-full min-w-0"}
                           value={draft[c.id]?.seatLimit ?? String(c.seatLimit)}
                           onChange={(e) =>
                             setDraft((prev) => ({
@@ -588,12 +588,13 @@ export default function SuperPage() {
                         />
                       </td>
                       <td className={td}>
+                        <p className="mb-1 text-xs lg:hidden">{t("super.thSubscriptionEnd")}</p>
                         <input
                           id={`sub-${c.id}`}
                           type="date"
                           lang={locale === "en" ? "en-US" : "ko-KR"}
                           aria-label={t("super.thSubscriptionEnd")}
-                          className={`${inputCompact} w-[9.5rem]`}
+                          className={`${inputCompact} w-full min-w-0`}
                           value={
                             draft[c.id]?.subscriptionInput ??
                             subscriptionEndsAtToDateInput(c.subscriptionEndsAt, c.timezone)
@@ -612,15 +613,16 @@ export default function SuperPage() {
                           }}
                         />
                       </td>
-                      <td className={`${td} whitespace-nowrap`}>
+                      <td className={td}>
+                        <p className="mb-1 text-xs lg:hidden">{t("super.thDiscount")}</p>
                         <div
-                          className="inline-flex max-w-full flex-nowrap items-center overflow-hidden rounded-[0.625rem] border border-[var(--separator)] bg-[var(--grouped-bg)] shadow-sm"
+                          className="flex w-full min-w-0 items-center rounded-[0.625rem] border border-[var(--separator)] bg-[var(--grouped-bg)] shadow-sm"
                           role="group"
                           aria-label={t("super.thDiscount")}
                         >
                           <label
                             htmlFor={`disc-pct-${c.id}`}
-                            className="flex shrink-0 items-center gap-1.5 border-r border-[var(--separator)] px-2.5 py-1.5"
+                            className="flex min-w-0 flex-1 items-center gap-1 border-r border-[var(--separator)] px-1.5 py-1.5"
                           >
                             <input
                               id={`disc-pct-${c.id}`}
@@ -628,7 +630,7 @@ export default function SuperPage() {
                               min={0}
                               max={100}
                               aria-label={`${t("super.thDiscount")} %`}
-                              className="h-8 w-11 shrink-0 rounded-[0.5rem] border-0 bg-[var(--fill-secondary)] px-1.5 text-center text-[0.9375rem] font-semibold tabular-nums text-[var(--foreground)] outline-none [appearance:textfield] focus:bg-[var(--fill-secondary-hover)] focus:ring-2 focus:ring-[var(--apple-blue)]/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              className="h-8 w-full min-w-0 rounded-[0.5rem] border-0 bg-[var(--fill-secondary)] px-1.5 text-center text-[0.9375rem] font-semibold tabular-nums text-[var(--foreground)] outline-none [appearance:textfield] focus:bg-[var(--fill-secondary-hover)] focus:ring-2 focus:ring-[var(--apple-blue)]/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                               value={draft[c.id]?.discountPercent ?? "0"}
                               onChange={(e) => updateDraftDiscountPercent(c.id, c, e.target.value)}
                               onBlur={(e) => {
@@ -655,7 +657,7 @@ export default function SuperPage() {
                           </label>
                           <label
                             htmlFor={`disc-amt-${c.id}`}
-                            className="flex shrink-0 items-center gap-1.5 px-2.5 py-1.5"
+                            className="flex min-w-0 flex-[1.3] items-center gap-1 px-1.5 py-1.5"
                           >
                             <span className="shrink-0 text-[0.8125rem] font-bold text-[var(--apple-green-dark)]">
                               Rs.
@@ -665,7 +667,7 @@ export default function SuperPage() {
                               type="number"
                               min={0}
                               aria-label={`${t("super.thDiscount")} Rs`}
-                              className="h-8 w-[4.5rem] shrink-0 rounded-[0.5rem] border-0 bg-[var(--fill-secondary)] px-2 text-right text-[0.9375rem] font-semibold tabular-nums text-[var(--foreground)] outline-none [appearance:textfield] focus:bg-[var(--fill-secondary-hover)] focus:ring-2 focus:ring-[var(--apple-green)]/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              className="h-8 w-full min-w-0 rounded-[0.5rem] border-0 bg-[var(--fill-secondary)] px-2 text-right text-[0.9375rem] font-semibold tabular-nums text-[var(--foreground)] outline-none [appearance:textfield] focus:bg-[var(--fill-secondary-hover)] focus:ring-2 focus:ring-[var(--apple-green)]/30 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                               value={draft[c.id]?.discountAmount ?? "0"}
                               onChange={(e) =>
                                 setDraft((prev) => ({
@@ -684,7 +686,7 @@ export default function SuperPage() {
                         </div>
                       </td>
                       <td className={td}>
-                        <div className={`${cardActionBar} justify-end flex-nowrap whitespace-nowrap gap-2`}>
+                        <div className={`${cardActionBar} justify-end flex-wrap !gap-1 !p-0 !border-0`}>
                           {savingId === c.id ? (
                             <span className="text-xs font-medium text-[var(--apple-label-secondary)]">
                               {t("common.processing")}
